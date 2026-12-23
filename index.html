@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <!-- Đường dẫn tương đối: chạy được ở bất kỳ thư mục nào (vd https://<tên>.github.io/thu-chi/). -->
+  <base href="./">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Sổ thu chi cá nhân: ghi chép nhanh bằng giọng nói, dán SMS ngân hàng, báo cáo theo tháng. Dữ liệu lưu trên máy.">
+  <meta name="theme-color" content="#1565C0">
+
+  <!-- Cài lên màn hình chính iPhone / iPad (Safari → Chia sẻ → Thêm vào MH chính). -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Sổ Thu Chi">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="manifest" href="manifest.json">
+  <title>Sổ Thu Chi</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #F3F6FA; }
+    #loading {
+      position: fixed; inset: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 16px;
+      font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #1565C0;
+    }
+    #loading img { width: 96px; height: 96px; border-radius: 22px; }
+    @media (prefers-color-scheme: dark) { html, body { background: #121417; } #loading { color: #9EC2FF; } }
+  </style>
+</head>
+<body>
+  <div id="loading"><img src="icons/Icon-192.png" alt=""><span>Đang mở Sổ Thu Chi…</span></div>
+  <script>
+    window.addEventListener('flutter-first-frame', function () {
+      var el = document.getElementById('loading');
+      if (el) el.remove();
+      // Báo service worker các tệp vừa dùng để lưu lại cho lần mở không có mạng.
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.ready.then(function (reg) {
+          var urls = performance.getEntriesByType('resource').map(function (e) { return e.name; });
+          (navigator.serviceWorker.controller || reg.active).postMessage({ type: 'cache-used', urls: urls });
+        });
+      }
+    });
+    // Service worker: lưu sẵn ứng dụng để mở được khi không có mạng.
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(function (e) {
+          console.warn('Không đăng ký được service worker', e);
+        });
+      });
+    }
+  </script>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>
