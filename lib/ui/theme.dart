@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/platform_hooks.dart';
 import '../data/models.dart';
 
 const Color kPrimary = Color(0xFF1565C0);
@@ -22,6 +23,7 @@ ThemeData buildTheme(Brightness brightness) {
     useMaterial3: true,
     colorScheme: scheme,
     brightness: brightness,
+    fontFamilyFallback: PlatformHooks.fontFamilyFallback,
   );
   return base.copyWith(
     scaffoldBackgroundColor: brightness == Brightness.light

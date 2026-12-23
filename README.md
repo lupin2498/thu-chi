@@ -56,6 +56,28 @@ iOS không cho đọc thông báo của app khác. Dùng **Phím tắt → Tự 
 → *Mã hoá URL* nội dung → *Mở URL* `sothuchi://app/add?text=<nội dung>`: app mở cửa sổ ghi nhanh với số tiền sẵn
 và micro chờ. Ngoài ra có thể dán nội dung thông báo hoặc nói để ghi.
 
+## Bản cài từ trình duyệt (PWA)
+
+Thư mục `pwa/` dùng lại toàn bộ mã của app, chạy trên trình duyệt và cài lên màn hình chính như app thường:
+không cần APK hay ký IPA. Dữ liệu lưu trong trình duyệt của máy (SQLite WebAssembly + IndexedDB), mở được khi
+không có mạng.
+
+- Cài: mở trang PWA (GitHub Pages của repo, vd `https://lupin2498.github.io/thu-chi/`) → Android (Chrome): menu ⋮ →
+  **Cài đặt ứng dụng**; iPhone/iPad (Safari): nút Chia sẻ → **Thêm vào MH chính**.
+- Trình duyệt không đọc được thông báo ngân hàng: ghi bằng **Dán SMS/thông báo** hoặc **Nói để ghi**.
+- Xoá dữ liệu trình duyệt / gỡ app là mất dữ liệu: sao lưu định kỳ (Khác → Sao lưu dữ liệu).
+- Tự đưa lên máy chủ khác: giải nén `SoThuChi-x.y.z-pwa.zip` vào thư mục bất kỳ của máy chủ web HTTPS.
+- Bản mới chỉ thay khi đóng hết cửa sổ app rồi mở lại (không mất phần đang nhập).
+
+```bash
+cd pwa
+dart run sqflite_common_ffi_web:setup        # chỉ khi nâng thư viện sqlite3 (sinh web/sqlite3.wasm, web/sqflite_sw.js)
+flutter build web --release --no-web-resources-cdn
+python3 tool/finalize_build.py build/web 1.0.3+4   # bỏ tệp thừa, điền danh sách tệp lưu sẵn vào sw.js
+# Kiểm thử đầu-cuối (Playwright): thư mục site/thu-chi trỏ tới build/web
+python3 tool/serve.py site 8765 & node tool/e2e_test.js http://127.0.0.1:8765/thu-chi/
+```
+
 ## Build
 
 ```bash
@@ -81,3 +103,4 @@ IPA chưa ký: cài bằng Sideloadly / AltStore / TrollStore (ký bằng Apple 
 - `ReceiptParser.kt` / `ReceiptOcr.kt`: đọc số tiền trên ảnh biên lai được chia sẻ;
   `QuickAddActivity.kt`: cửa sổ Flutter trong suốt (điểm vào `quickAddMain`).
 - `lib/ui/quick_add/`: giao diện ghi nhanh + giọng nói.
+- `lib/core/platform_hooks.dart`: điểm cắm để bản PWA (`pwa/lib/main.dart`) thay CSDL, cách lưu tệp, font dự phòng.

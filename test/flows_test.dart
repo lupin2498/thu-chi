@@ -8,6 +8,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:so_thu_chi/app.dart';
 import 'package:so_thu_chi/capture/bank_apps.dart';
 import 'package:so_thu_chi/capture/capture_channel.dart';
+import 'package:so_thu_chi/core/platform_hooks.dart';
+import 'package:so_thu_chi/data/database.dart';
 import 'package:so_thu_chi/data/models.dart';
 import 'package:so_thu_chi/ui/editor/transaction_editor.dart';
 import 'package:so_thu_chi/ui/more/accounts_screen.dart';
@@ -15,6 +17,8 @@ import 'package:so_thu_chi/ui/more/auto_capture_screen.dart';
 import 'package:so_thu_chi/ui/more/categories_screen.dart';
 import 'package:so_thu_chi/ui/more/more_screen.dart';
 import 'package:so_thu_chi/ui/quick_add/popup_app.dart';
+import 'package:so_thu_chi/ui/theme.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'helpers.dart';
 
@@ -711,6 +715,90 @@ void main() {
     );
     expect(saved.note, 'Rau cho mèo');
     expect(state.categoryById(saved.categoryId)?.archived, isFalse);
+  });
+
+  group('Điểm cắm cho bản web (PWA)', () {
+    tearDown(() {
+      PlatformHooks.databaseFactory = null;
+      PlatformHooks.saveFile = null;
+      PlatformHooks.fontFamilyFallback = null;
+    });
+
+    test('CSDL dùng factory do vỏ ứng dụng cung cấp', () async {
+      PlatformHooks.databaseFactory = databaseFactoryFfiNoIsolate;
+      final db = await AppDatabase.open(path: inMemoryDatabasePath);
+      expect((await db.query('accounts')).length, 2);
+      await db.close();
+    });
+
+    test('font dự phòng vào giao diện', () {
+      expect(
+        buildTheme(Brightness.light).textTheme.bodyMedium?.fontFamilyFallback,
+        isNull,
+      );
+      PlatformHooks.fontFamilyFallback = const ['SoThuChiSymbols'];
+      expect(
+        buildTheme(Brightness.dark).textTheme.bodyMedium?.fontFamilyFallback,
+        ['SoThuChiSymbols'],
+      );
+    });
+
+    testWidgets('sao lưu / xuất CSV giao cho saveFile', (tester) async {
+      setPhoneSize(tester);
+      final saved = <String, List<int>>{};
+      final mimes = <String>[];
+      PlatformHooks.saveFile = (name, bytes, mime) async {
+        saved[name] = bytes;
+        mimes.add(mime);
+      };
+      final state = await createState();
+      await state.addTransaction(
+        TransactionRecord(
+          type: TxnType.expense,
+          amount: 45000,
+          accountId: state.accounts.first.id!,
+          note: 'Ăn trưa',
+          date: DateTime(2026, 12, 1, 12),
+        ),
+      );
+      await tester.pumpWidget(SoThuChiApp(state: state));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Khác').last);
+      await tester.pumpAndSettle();
+      await tester.runAsync(() async {
+        await tester.tap(find.text('Sao lưu dữ liệu'));
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+        await tester.tap(find.text('Xuất Excel (CSV)'));
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+      });
+      await tester.pumpAndSettle();
+      final backup = saved.entries.singleWhere((e) => e.key.endsWith('.json'));
+      final data = jsonDecode(utf8.decode(backup.value)) as Map;
+      expect(data['app'], 'so_thu_chi');
+      expect((data['transactions'] as List).single['amount'], 45000);
+      final csvBytes = saved.entries
+          .singleWhere((e) => e.key.endsWith('.csv'))
+          .value;
+      // BOM UTF-8 để Excel đọc đúng tiếng Việt.
+      expect(csvBytes.take(3), [0xEF, 0xBB, 0xBF]);
+      final csv = utf8.decode(csvBytes);
+      expect(csv, startsWith('Ngày,Giờ,Loại,Số tiền'));
+      expect(csv, contains('Ăn trưa'));
+      expect(mimes, ['application/json', 'text/csv']);
+    });
+
+    testWidgets('màn hướng dẫn trên trình duyệt', (tester) async {
+      setPhoneSize(tester);
+      final state = await createState();
+      await pushPage(tester, state, const WebCaptureGuide());
+      expect(find.text('Ghi nhanh trên trình duyệt'), findsOneWidget);
+      expect(find.textContaining('Dán SMS/thông báo'), findsOneWidget);
+      expect(find.textContaining('Khác → Sao lưu dữ liệu'), findsOneWidget);
+      expect(state.settings.autoListen, isFalse);
+      await tester.tap(find.text('Tự bật micro khi mở cửa sổ'));
+      await tester.pumpAndSettle();
+      expect(state.settings.autoListen, isTrue);
+    });
   });
 
   test('đọc tệp sao lưu có BOM', () {

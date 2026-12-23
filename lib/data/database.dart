@@ -1,6 +1,7 @@
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
+import '../core/platform_hooks.dart';
 import 'default_data.dart';
 
 /// Mở / khởi tạo CSDL SQLite của ứng dụng.
@@ -20,7 +21,7 @@ class AppDatabase {
     DatabaseFactory? factory,
     bool seed = true,
   }) async {
-    final f = factory ?? databaseFactory;
+    final f = factory ?? PlatformHooks.databaseFactory ?? databaseFactory;
     final dbPath = path ?? p.join(await f.getDatabasesPath(), fileName);
     return f.openDatabase(
       dbPath,

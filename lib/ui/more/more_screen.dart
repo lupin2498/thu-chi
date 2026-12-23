@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
@@ -9,6 +10,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../capture/capture_channel.dart';
 import '../../core/format.dart';
+import '../../core/platform_hooks.dart';
 import '../../state/app_state.dart';
 import '../widgets/common.dart';
 import 'accounts_screen.dart';
@@ -43,6 +45,8 @@ class MoreScreen extends StatelessWidget {
                   subtitle: Text(
                     CaptureChannel.supported
                         ? 'Đọc thông báo ngân hàng, bật cửa sổ ghi nhanh + giọng nói'
+                        : kIsWeb
+                        ? 'Dán SMS/thông báo ngân hàng hoặc nói để ghi'
                         : 'Dùng Phím tắt iOS để ghi từ SMS ngân hàng',
                   ),
                   trailing: const Icon(Icons.chevron_right),
@@ -133,7 +137,7 @@ class MoreScreen extends StatelessWidget {
           const Card(
             child: ListTile(
               leading: Icon(Icons.info_outline),
-              title: Text('Sổ Thu Chi 1.0.2'),
+              title: Text('Sổ Thu Chi 1.0.3'),
               subtitle: Text(
                 'Dữ liệu lưu trên máy của bạn. Không quảng cáo, không gửi dữ liệu ra ngoài.',
               ),
@@ -177,17 +181,43 @@ class MoreScreen extends StatelessWidget {
     return '${n.year}${two(n.month)}${two(n.day)}_${two(n.hour)}${two(n.minute)}';
   }
 
+  /// Chia sẻ tệp xuất ra (bảng chia sẻ của hệ điều hành), hoặc giao cho
+  /// [PlatformHooks.saveFile] (bản web: chia sẻ / tải tệp về máy).
+  Future<void> _shareFile(
+    BuildContext context, {
+    required Rect? origin,
+    required String name,
+    required String content,
+    required String mime,
+    required String subject,
+  }) async {
+    final save = PlatformHooks.saveFile;
+    if (save != null) {
+      await save(name, utf8.encode(content), mime);
+      return;
+    }
+    final f = await _writeTemp(name, content);
+    await SharePlus.instance.share(
+      ShareParams(
+        files: [XFile(f.path, mimeType: mime)],
+        subject: subject,
+        sharePositionOrigin: origin,
+      ),
+    );
+  }
+
   Future<void> _exportCsv(BuildContext context, AppState state) async {
     final origin = _origin(context);
     try {
       final csv = await state.repo.exportCsv();
-      final f = await _writeTemp('so_thu_chi_${_stamp()}.csv', csv);
-      await SharePlus.instance.share(
-        ShareParams(
-          files: [XFile(f.path, mimeType: 'text/csv')],
-          subject: 'Sổ thu chi',
-          sharePositionOrigin: origin,
-        ),
+      if (!context.mounted) return;
+      await _shareFile(
+        context,
+        origin: origin,
+        name: 'so_thu_chi_${_stamp()}.csv',
+        content: csv,
+        mime: 'text/csv',
+        subject: 'Sổ thu chi',
       );
     } catch (e) {
       if (context.mounted) showSnack(context, 'Không xuất được: $e');
@@ -198,16 +228,14 @@ class MoreScreen extends StatelessWidget {
     final origin = _origin(context);
     try {
       final data = await state.repo.exportAll();
-      final f = await _writeTemp(
-        'so_thu_chi_backup_${_stamp()}.json',
-        const JsonEncoder.withIndent(' ').convert(data),
-      );
-      await SharePlus.instance.share(
-        ShareParams(
-          files: [XFile(f.path, mimeType: 'application/json')],
-          subject: 'Sao lưu Sổ thu chi',
-          sharePositionOrigin: origin,
-        ),
+      if (!context.mounted) return;
+      await _shareFile(
+        context,
+        origin: origin,
+        name: 'so_thu_chi_backup_${_stamp()}.json',
+        content: const JsonEncoder.withIndent(' ').convert(data),
+        mime: 'application/json',
+        subject: 'Sao lưu Sổ thu chi',
       );
     } catch (e) {
       if (context.mounted) showSnack(context, 'Không sao lưu được: $e');

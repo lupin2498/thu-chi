@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -128,7 +129,9 @@ class _AutoCaptureScreenState extends State<AutoCaptureScreen>
 
   @override
   Widget build(BuildContext context) {
-    if (!CaptureChannel.supported) return const IosCaptureGuide();
+    if (!CaptureChannel.supported) {
+      return kIsWeb ? const WebCaptureGuide() : const IosCaptureGuide();
+    }
     if (!_loading && !_perm.notificationCapture) {
       return ShareCaptureGuide(
         testCtrl: _testCtrl,
@@ -549,6 +552,70 @@ class IosCaptureGuide extends StatelessWidget {
                   style: style,
                 ),
               ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Bản cài từ trình duyệt (PWA): không đọc được thông báo của ứng dụng khác,
+/// ghi bằng cách dán SMS / thông báo hoặc nói.
+class WebCaptureGuide extends StatelessWidget {
+  const WebCaptureGuide({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final style = Theme.of(context).textTheme.bodyMedium;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Ghi nhanh trên trình duyệt')),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 32),
+        children: [
+          SectionCard(
+            title: 'Ghi giao dịch ngân hàng',
+            child: Text(
+              'Bản cài từ trình duyệt không đọc được thông báo của ứng dụng ngân hàng. '
+              'Sau khi chuyển khoản:\n\n'
+              '• Sao chép SMS / thông báo biến động số dư → Tổng quan → "Dán SMS/thông báo": '
+              'số tiền và nội dung được điền sẵn, micro chờ để nói tên khoản.\n'
+              '• Hoặc bấm "Nói để ghi" và nói cả số tiền: "ăn trưa 50 nghìn".\n\n'
+              'Muốn cửa sổ ghi nhanh tự hiện sau mỗi lần chuyển khoản, dùng bản Android đầy đủ (tệp …-full.apk).',
+              style: style,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Consumer<AppState>(
+            builder: (context, state, _) => Card(
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                children: [
+                  SwitchListTile(
+                    title: const Text('Tự bật micro khi mở cửa sổ'),
+                    value: state.settings.autoListen,
+                    onChanged: state.setAutoListen,
+                  ),
+                  SwitchListTile(
+                    title: const Text('Tự lưu sau khi nói xong'),
+                    subtitle: const Text(
+                      'Đếm ngược 3 giây, chạm bất kỳ đâu để huỷ',
+                    ),
+                    value: state.settings.autoSaveAfterVoice,
+                    onChanged: state.setAutoSaveAfterVoice,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          SectionCard(
+            title: 'Dữ liệu',
+            child: Text(
+              'Dữ liệu lưu trong trình duyệt của máy này, không gửi đi đâu. '
+              'Xoá dữ liệu trình duyệt hoặc gỡ ứng dụng sẽ mất dữ liệu: '
+              'nên sao lưu định kỳ ở Khác → Sao lưu dữ liệu.',
+              style: style,
             ),
           ),
         ],
