@@ -199,9 +199,87 @@ jobs:
           path: dist/*.ipa
           retention-days: 30
 
+  web:
+    name: PWA (bản cài từ trình duyệt)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Build web
+        working-directory: pwa
+        run: |
+          VERSION=$(grep '^version:' ../pubspec.yaml | sed 's/version: //')
+          sed -i "s/^version: .*/version: ${VERSION}/" pubspec.yaml
+          flutter pub get
+          flutter analyze
+          flutter build web --release --no-web-resources-cdn
+          python3 tool/finalize_build.py build/web "${VERSION}"
+
+      # Mở PWA trên Chrome như người dùng: cài được, ghi chép, dán SMS, sao lưu/khôi phục, mất mạng.
+      - name: Kiểm thử PWA trên Chrome
+        run: |
+          mkdir -p "$RUNNER_TEMP/site" "$RUNNER_TEMP/pw"
+          ln -s "$GITHUB_WORKSPACE/pwa/build/web" "$RUNNER_TEMP/site/thu-chi"
+          npm install --silent --no-audit --no-fund --prefix "$RUNNER_TEMP/pw" playwright-core@1.63.0
+          python3 pwa/tool/serve.py "$RUNNER_TEMP/site" 8765 &
+          sleep 1
+          NODE_PATH="$RUNNER_TEMP/pw/node_modules" PW_CHANNEL=chrome \
+            node pwa/tool/e2e_test.js http://127.0.0.1:8765/thu-chi/ "$RUNNER_TEMP"
+
+      - name: Đóng gói
+        run: |
+          VERSION=$(grep '^version:' pubspec.yaml | sed 's/version: //; s/+.*//')
+          mkdir -p dist
+          (cd pwa/build/web && zip -qr "$GITHUB_WORKSPACE/dist/SoThuChi-${VERSION}-pwa.zip" .)
+          ls -la dist
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: pwa-zip
+          path: dist/*.zip
+          retention-days: 30
+
+  # Trang cài PWA: https://<chủ repo>.github.io/<tên repo>/ (bật một lần: Settings → Pages →
+  # Build and deployment → Deploy from a branch → gh-pages / (root)).
+  pages:
+    name: Đưa PWA lên GitHub Pages
+    needs: [web]
+    if: ${{ github.event_name == 'push' }}
+    runs-on: ubuntu-latest
+    concurrency:
+      group: gh-pages
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: pwa-zip
+          path: dist
+
+      - name: Đẩy bản build lên nhánh gh-pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir site
+          unzip -q dist/*.zip -d site
+          touch site/.nojekyll
+          cd site
+          git init -q -b gh-pages
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -qm "PWA ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" gh-pages
+          echo "Trang cài PWA: https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/"
+
   release:
     name: Phát hành
-    needs: [android, ios]
+    needs: [android, ios, web]
     if: ${{ always() && needs.android.result == 'success' && github.event_name != 'pull_request' }}
     runs-on: ubuntu-latest
     steps:
@@ -236,6 +314,10 @@ jobs:
             hoặc tạm tắt "Quét ứng dụng bằng Play Protect" (CH Play → ảnh đại diện → Play Protect → ⚙) rồi bật lại sau khi cài. Hai bản cài đè lên nhau, giữ nguyên dữ liệu.
 
             **iPhone:** `SoThuChi-${{ steps.meta.outputs.version }}-unsigned.ipa` – cài bằng Sideloadly / AltStore / TrollStore (ký bằng Apple ID của bạn).
+
+            **Bản cài từ trình duyệt (PWA), Android + iPhone:** mở https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/ → Android (Chrome): menu ⋮ → Cài đặt ứng dụng; iPhone (Safari): Chia sẻ → Thêm vào MH chính.
+            Không đọc được thông báo ngân hàng (ghi bằng Dán SMS hoặc giọng nói); dữ liệu lưu trong trình duyệt, chạy được khi không có mạng.
+            `SoThuChi-${{ steps.meta.outputs.version }}-pwa.zip`: cùng bản đó để tự đưa lên máy chủ web HTTPS khác.
 
             Chứng chỉ ký APK (SHA-256): `${{ needs.android.outputs.signing_sha256 }}` – APK cùng chứng chỉ thì cài đè lên nhau được.
             Commit: ${{ github.sha }}
