@@ -51,7 +51,7 @@ class _SoThuChiAppState extends State<SoThuChiApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    widget.state.refreshPending();
+    widget.state.refreshPendingAndGmail();
     final link = widget.initialLink;
     if (link != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _openLink(link));
@@ -70,7 +70,7 @@ class _SoThuChiAppState extends State<SoThuChiApp> with WidgetsBindingObserver {
       // Cửa sổ ghi nhanh có thể đã ghi dữ liệu trong lúc app ở nền.
       widget.state.settings.reload().whenComplete(() {
         widget.state.refresh();
-        widget.state.refreshPending();
+        widget.state.refreshPendingAndGmail();
       });
     }
   }

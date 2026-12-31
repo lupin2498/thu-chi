@@ -64,7 +64,8 @@ không có mạng.
 
 - Cài: mở trang PWA (GitHub Pages của repo, vd `https://lupin2498.github.io/thu-chi/`) → Android (Chrome): menu ⋮ →
   **Cài đặt ứng dụng**; iPhone/iPad (Safari): nút Chia sẻ → **Thêm vào MH chính**.
-- Trình duyệt không đọc được thông báo ngân hàng: ghi bằng **Dán SMS/thông báo** hoặc **Nói để ghi**.
+- Trình duyệt không đọc được thông báo ngân hàng: lấy giao dịch từ email trong Gmail (xem dưới), **Dán SMS/thông báo**
+  hoặc **Nói để ghi**.
 - Xoá dữ liệu trình duyệt / gỡ app là mất dữ liệu: sao lưu định kỳ (Khác → Sao lưu dữ liệu).
 - Tự đưa lên máy chủ khác: giải nén `SoThuChi-x.y.z-pwa.zip` vào thư mục bất kỳ của máy chủ web HTTPS.
 - Bản mới chỉ thay khi đóng hết cửa sổ app rồi mở lại (không mất phần đang nhập).
@@ -73,10 +74,24 @@ không có mạng.
 cd pwa
 dart run sqflite_common_ffi_web:setup        # chỉ khi nâng thư viện sqlite3 (sinh web/sqlite3.wasm, web/sqflite_sw.js)
 flutter build web --release --no-web-resources-cdn
-python3 tool/finalize_build.py build/web 1.0.3+4   # bỏ tệp thừa, điền danh sách tệp lưu sẵn vào sw.js
+python3 tool/finalize_build.py build/web 1.0.4+5   # bỏ tệp thừa, điền danh sách tệp lưu sẵn vào sw.js
 # Kiểm thử đầu-cuối (Playwright): thư mục site/thu-chi trỏ tới build/web
 python3 tool/serve.py site 8765 & node tool/e2e_test.js http://127.0.0.1:8765/thu-chi/
+node --test tool/apps_script_test.js   # Code.gs với Gmail giả lập
 ```
+
+### Lấy giao dịch từ Gmail (PWA)
+
+Khác → Tự động ghi chép → **Lấy giao dịch từ Gmail** (hướng dẫn từng bước và nút sao chép mã nằm trong app).
+`pwa/apps_script/` là script Google Apps Script chạy trong tài khoản Google của người dùng:
+
+- Chỉ xin quyền `gmail.readonly`, chỉ đọc email từ các địa chỉ trong `SENDERS` (MB Bank: chuyển khoản / hoá đơn, thẻ),
+  trả về bảng thông tin giao dịch, che số tài khoản. App gọi link triển khai bằng POST kèm mã bí mật do script tự tạo
+  (`layMaKetNoi`; đổi mã bằng `doiMaKetNoi`).
+- App hỏi script mỗi khi mở / quay lại (thưa nhất mỗi phút một lần). Mỗi email chỉ lấy một lần; giao dịch nằm ở
+  **Giao dịch ngân hàng chờ ghi**, nhắc "Có thể đã ghi" nếu trong ngày đã tự ghi khoản cùng số tiền.
+- Bỏ qua: sao kê, dư nợ thẻ, hoàn hạn mức do trả nợ thẻ, giao dịch không thành công. Ngoại tệ: người dùng nhập số tiền đồng.
+- Đổi mẫu email: sửa `lib/capture/bank_email.dart` (app tự cập nhật); chỉ khi thêm địa chỉ gửi mới phải sửa `Code.gs`.
 
 ## Build
 
@@ -102,5 +117,6 @@ IPA chưa ký: cài bằng Sideloadly / AltStore / TrollStore (ký bằng Apple 
 - `CaptureDedupe.kt`: lọc thông báo trùng (thuần Kotlin, test trong `CaptureDedupeTest.kt`);
 - `ReceiptParser.kt` / `ReceiptOcr.kt`: đọc số tiền trên ảnh biên lai được chia sẻ;
   `QuickAddActivity.kt`: cửa sổ Flutter trong suốt (điểm vào `quickAddMain`).
+- `lib/capture/bank_email.dart`, `gmail_sync.dart`: tách email MB Bank và đồng bộ với Apps Script (bản PWA).
 - `lib/ui/quick_add/`: giao diện ghi nhanh + giọng nói.
 - `lib/core/platform_hooks.dart`: điểm cắm để bản PWA (`pwa/lib/main.dart`) thay CSDL, cách lưu tệp, font dự phòng.

@@ -222,7 +222,10 @@ jobs:
           flutter build web --release --no-web-resources-cdn
           python3 tool/finalize_build.py build/web "${VERSION}"
 
-      # Mở PWA trên Chrome như người dùng: cài được, ghi chép, dán SMS, sao lưu/khôi phục, mất mạng.
+      - name: Kiểm thử Apps Script (Gmail giả lập)
+        run: node --test pwa/tool/apps_script_test.js
+
+      # Mở PWA trên Chrome như người dùng: cài được, ghi chép, dán SMS, sao lưu/khôi phục, mất mạng, Gmail.
       - name: Kiểm thử PWA trên Chrome
         run: |
           mkdir -p "$RUNNER_TEMP/site" "$RUNNER_TEMP/pw"

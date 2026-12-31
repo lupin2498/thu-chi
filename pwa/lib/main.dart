@@ -12,6 +12,7 @@ import 'package:web/web.dart' as web;
 Future<void> main() async {
   PlatformHooks.databaseFactory = databaseFactoryFfiWeb;
   PlatformHooks.saveFile = saveFileOnWeb;
+  PlatformHooks.postText = postTextOnWeb;
   // Roboto (font chính, khai báo trong pubspec) không có "→", "⋮"...
   PlatformHooks.fontFamilyFallback = const ['SoThuChiSymbols'];
   unawaited(_requestPersistentStorage());
@@ -28,6 +29,28 @@ Future<void> _requestPersistentStorage() async {
   } catch (_) {
     // Trình duyệt không hỗ trợ: dữ liệu vẫn lưu, chỉ không được bảo đảm.
   }
+}
+
+/// Gọi Apps Script. Gửi dạng văn bản thường (text/plain) để trình duyệt không
+/// hỏi trước bằng OPTIONS, vì Apps Script không trả lời OPTIONS; không kèm
+/// cookie để máy đăng nhập nhiều tài khoản Google vẫn gọi đúng script.
+Future<String> postTextOnWeb(Uri url, String body) async {
+  final response = await web.window
+      .fetch(
+        url.toString().toJS,
+        web.RequestInit(
+          method: 'POST',
+          headers:
+              {'Content-Type': 'text/plain;charset=utf-8'}.jsify()!
+                  as web.HeadersInit,
+          body: body.toJS,
+          credentials: 'omit',
+          cache: 'no-store',
+          referrerPolicy: 'no-referrer',
+        ),
+      )
+      .toDart;
+  return (await response.text().toDart).toDart;
 }
 
 /// Điện thoại: mở bảng chia sẻ (Zalo, Drive...) nếu trình duyệt cho chia sẻ tệp;

@@ -12,6 +12,7 @@ import '../quick_add/quick_add_panel.dart';
 import '../theme.dart';
 import '../widgets/app_icons.dart';
 import '../widgets/common.dart';
+import 'gmail_screen.dart';
 
 const String kSampleMbNotification =
     'TK 0xxx6789|GD: -150,000VND 22/10/26 16:30 |SD: 2,345,678VND|ND: NGUYEN VAN A chuyen tien';
@@ -573,6 +574,26 @@ class WebCaptureGuide extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(12, 12, 12, 32),
         children: [
+          Consumer<AppState>(
+            builder: (context, state, _) => Card(
+              clipBehavior: Clip.antiAlias,
+              child: ListTile(
+                leading: const Icon(Icons.mark_email_read),
+                title: const Text('Lấy giao dịch từ Gmail'),
+                subtitle: Text(
+                  state.gmail?.connected ?? false
+                      ? 'Đã kết nối. Mở app là có sẵn giao dịch mới từ email MB Bank.'
+                      : 'Tự lấy số tiền và nội dung từ email giao dịch của MB Bank',
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(builder: (_) => const GmailScreen()),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
           SectionCard(
             title: 'Ghi giao dịch ngân hàng',
             child: Text(
@@ -612,7 +633,7 @@ class WebCaptureGuide extends StatelessWidget {
           SectionCard(
             title: 'Dữ liệu',
             child: Text(
-              'Dữ liệu lưu trong trình duyệt của máy này, không gửi đi đâu. '
+              'Dữ liệu thu chi lưu trong trình duyệt của máy này, không gửi đi đâu. '
               'Xoá dữ liệu trình duyệt hoặc gỡ ứng dụng sẽ mất dữ liệu: '
               'nên sao lưu định kỳ ở Khác → Sao lưu dữ liệu.',
               style: style,

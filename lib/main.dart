@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app.dart';
 import 'capture/capture_channel.dart';
+import 'capture/gmail_sync.dart';
+import 'core/platform_hooks.dart';
 import 'data/database.dart';
 import 'data/repository.dart';
 import 'state/app_state.dart';
@@ -16,7 +19,14 @@ Future<AppState> _bootstrap() async {
   await initializeDateFormatting('vi');
   final db = await AppDatabase.shared();
   final settings = await AppSettings.load();
-  final state = AppState(FinanceRepository(db), settings);
+  final post = PlatformHooks.postText;
+  final state = AppState(
+    FinanceRepository(db),
+    settings,
+    gmail: post == null
+        ? null
+        : GmailSync(await SharedPreferences.getInstance(), post),
+  );
   await state.load();
   return state;
 }

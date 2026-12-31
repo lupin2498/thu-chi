@@ -1,21 +1,30 @@
 import 'package:flutter/foundation.dart' hide Category;
 
+import '../capture/bank_email.dart';
 import '../capture/capture_channel.dart';
+import '../capture/gmail_sync.dart';
 import '../data/models.dart';
 import '../data/repository.dart';
 import 'settings.dart';
 
 /// Trạng thái dùng chung của ứng dụng.
 class AppState extends ChangeNotifier {
-  AppState(this.repo, this.settings);
+  AppState(this.repo, this.settings, {this.gmail});
 
   final FinanceRepository repo;
   final AppSettings settings;
+
+  /// Lấy giao dịch từ email ngân hàng (chỉ có ở bản PWA).
+  final GmailSync? gmail;
 
   List<Account> _allAccounts = const [];
   List<Category> _allCategories = const [];
   Map<int, int> balances = const {};
   List<CaptureData> pending = const [];
+
+  /// Giao dịch chờ (theo mã) -> giao dịch cùng ngày, cùng số tiền đã tự ghi
+  /// trước khi email tới: có thể là một.
+  Map<String, TransactionRecord> possibleDuplicates = const {};
 
   /// Tăng mỗi khi dữ liệu thay đổi để các màn hình tải lại.
   int revision = 0;
@@ -72,32 +81,100 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> refreshPending() async {
-    final list = [...await CaptureChannel.pending()];
+    final list = [...await CaptureChannel.pending(), ...?gmail?.pending];
     list.sort((a, b) => b.time.compareTo(a.time));
+    final duplicates = <String, TransactionRecord>{};
+    for (final c in list) {
+      if (!c.fromGmail) continue;
+      final match = await _recordedByHand(c);
+      if (match != null) duplicates[c.id] = match;
+    }
     pending = list;
+    possibleDuplicates = duplicates;
     notifyListeners();
   }
 
-  Future<void> dismissCapture(String id) async {
-    await CaptureChannel.remove(id);
-    pending = pending.where((c) => c.id != id).toList();
-    notifyListeners();
-  }
-
-  /// Tài khoản phù hợp với ngân hàng phát sinh thông báo.
-  Account? accountForBank(String? bankKey) {
-    if (bankKey == null) return null;
-    for (final a in accounts) {
-      if (a.bankKey == bankKey) return a;
+  Future<TransactionRecord?> _recordedByHand(CaptureData c) async {
+    if (c.amount <= 0) return null;
+    final day = DateTime(c.time.year, c.time.month, c.time.day);
+    final sameDay = await repo.transactions(
+      start: day,
+      end: DateTime(day.year, day.month, day.day + 1),
+      type: c.type,
+    );
+    for (final t in sameDay) {
+      if (t.amount == c.amount &&
+          !(t.rawText ?? '').startsWith(kEmailRawPrefix)) {
+        return t;
+      }
     }
     return null;
   }
 
+  /// Mở app / quay lại app: hiện ngay danh sách đang có, rồi hỏi Gmail.
+  Future<void> refreshPendingAndGmail() async {
+    await refreshPending();
+    final g = gmail;
+    if (g == null || !g.connected) return;
+    await g.autoSync();
+    await refreshPending();
+  }
+
+  Future<int> connectGmail({
+    required String url,
+    required String key,
+    required DateTime since,
+  }) => _withGmail((g) => g.connect(url: url, key: key, since: since));
+
+  Future<int> syncGmail() => _withGmail((g) => g.sync());
+
+  Future<void> disconnectGmail() => _withGmail((g) => g.disconnect());
+
+  Future<T> _withGmail<T>(Future<T> Function(GmailSync g) action) async {
+    try {
+      return await action(gmail!);
+    } finally {
+      await refreshPending();
+    }
+  }
+
+  Future<void> dismissCapture(String id) async {
+    if (id.startsWith(kGmailIdPrefix)) {
+      await gmail?.remove(id);
+    } else {
+      await CaptureChannel.remove(id);
+    }
+    pending = pending.where((c) => c.id != id).toList();
+    notifyListeners();
+  }
+
+  /// Bỏ qua mọi giao dịch đang chờ.
+  Future<void> clearPending() async {
+    await CaptureChannel.clearAll();
+    await gmail?.clearPending();
+    await refreshPending();
+  }
+
+  /// Tài khoản phù hợp với ngân hàng phát sinh thông báo. [card] = giao dịch
+  /// thẻ: ưu tiên thẻ tín dụng của ngân hàng đó, rồi tới thẻ chưa gắn ngân hàng.
+  Account? accountForBank(String? bankKey, {bool card = false}) {
+    if (bankKey == null) return null;
+    final ofBank = accounts.where((a) => a.bankKey == bankKey);
+    if (card) {
+      final match = [
+        ...ofBank,
+        ...accounts.where((a) => a.bankKey == null),
+      ].where((a) => a.type == AccountType.credit).firstOrNull;
+      if (match != null) return match;
+    }
+    return ofBank.firstOrNull;
+  }
+
   /// Tài khoản mặc định khi ghi mới.
-  int? defaultAccountId({String? bankKey}) {
+  int? defaultAccountId({String? bankKey, bool card = false}) {
     final list = accounts;
     if (list.isEmpty) return null;
-    final byBank = accountForBank(bankKey);
+    final byBank = accountForBank(bankKey, card: card);
     if (byBank != null) return byBank.id;
     final last = settings.lastAccountId;
     if (last != null && list.any((a) => a.id == last)) return last;

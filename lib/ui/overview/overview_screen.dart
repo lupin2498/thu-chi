@@ -3,11 +3,13 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../capture/capture_channel.dart';
+import '../../capture/gmail_sync.dart';
 import '../../core/format.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../editor/transaction_editor.dart';
 import '../more/auto_capture_screen.dart';
+import '../more/gmail_screen.dart';
 import '../quick_add/quick_add_panel.dart';
 import '../theme.dart';
 import '../widgets/app_icons.dart';
@@ -62,6 +64,16 @@ class _OverviewScreenState extends State<OverviewScreen> {
     );
   }
 
+  /// Kéo để làm mới: hỏi Gmail ngay (nếu đã kết nối) và báo lỗi nếu có.
+  Future<void> _refreshPending(AppState state) async {
+    if (!(state.gmail?.connected ?? false)) return state.refreshPending();
+    try {
+      await state.syncGmail();
+    } on GmailSyncException catch (e) {
+      if (mounted) showSnack(context, e.message);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
@@ -77,7 +89,7 @@ class _OverviewScreenState extends State<OverviewScreen> {
     return RefreshIndicator(
       onRefresh: () async {
         await state.refresh();
-        await state.refreshPending();
+        await _refreshPending(state);
         await _loadPerm();
       },
       child: FutureBuilder<OverviewData>(
@@ -92,6 +104,19 @@ class _OverviewScreenState extends State<OverviewScreen> {
                 padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
                 child: Column(
                   children: [
+                    if (state.gmail?.lastError case final error?) ...[
+                      _SetupCaptureCard(
+                        title: 'Không lấy được giao dịch từ Gmail',
+                        subtitle: error,
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) => const GmailScreen(),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
                     if (state.pending.isNotEmpty) ...[
                       _PendingCard(pending: state.pending),
                       const SizedBox(height: 12),
@@ -345,8 +370,7 @@ class _PendingCard extends StatelessWidget {
                   confirm: 'Bỏ qua',
                 );
                 if (ok) {
-                  await CaptureChannel.clearAll();
-                  await state.refreshPending();
+                  await state.clearPending();
                 }
               },
               child: const Text('Bỏ qua hết'),
@@ -360,11 +384,14 @@ class _PendingCard extends StatelessWidget {
                 icon: 'bank',
                 color: c.type == TxnType.income ? 0xFF2E7D32 : 0xFFE53935,
               ),
-              title: AmountText(c.amount, type: c.type),
+              title: c.amount > 0
+                  ? AmountText(c.amount, type: c.type)
+                  : const Text('Ngoại tệ – chạm để nhập số tiền'),
               subtitle: Text(
                 '${bankLabel(c)} · ${formatDateTime(c.time)}'
-                '${c.content != null ? '\n${c.content}' : ''}',
-                maxLines: 2,
+                '${c.content != null ? '\n${c.content}' : ''}'
+                '${_duplicateHint(state, c)}',
+                maxLines: 3,
                 overflow: TextOverflow.ellipsis,
               ),
               trailing: const Icon(Icons.mic, color: kPrimary),
@@ -377,6 +404,14 @@ class _PendingCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// "Có thể đã ghi" khi trong ngày đã có giao dịch tự ghi cùng số tiền.
+String _duplicateHint(AppState state, CaptureData c) {
+  final t = state.possibleDuplicates[c.id];
+  if (t == null) return '';
+  final note = t.note.isEmpty ? '' : ' "${t.note}"';
+  return '\nCó thể đã ghi:$note lúc ${formatTime(t.date)}';
 }
 
 class _SetupCaptureCard extends StatelessWidget {

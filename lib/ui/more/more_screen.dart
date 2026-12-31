@@ -46,7 +46,7 @@ class MoreScreen extends StatelessWidget {
                     CaptureChannel.supported
                         ? 'Đọc thông báo ngân hàng, bật cửa sổ ghi nhanh + giọng nói'
                         : kIsWeb
-                        ? 'Dán SMS/thông báo ngân hàng hoặc nói để ghi'
+                        ? 'Lấy giao dịch từ Gmail, dán SMS hoặc nói để ghi'
                         : 'Dùng Phím tắt iOS để ghi từ SMS ngân hàng',
                   ),
                   trailing: const Icon(Icons.chevron_right),
@@ -137,7 +137,7 @@ class MoreScreen extends StatelessWidget {
           const Card(
             child: ListTile(
               leading: Icon(Icons.info_outline),
-              title: Text('Sổ Thu Chi 1.0.3'),
+              title: Text('Sổ Thu Chi 1.0.4'),
               subtitle: Text(
                 'Dữ liệu lưu trên máy của bạn. Không quảng cáo, không gửi dữ liệu ra ngoài.',
               ),

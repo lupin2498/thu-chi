@@ -793,7 +793,11 @@ void main() {
       await pushPage(tester, state, const WebCaptureGuide());
       expect(find.text('Ghi nhanh trên trình duyệt'), findsOneWidget);
       expect(find.textContaining('Dán SMS/thông báo'), findsOneWidget);
-      expect(find.textContaining('Khác → Sao lưu dữ liệu'), findsOneWidget);
+      expect(find.text('Lấy giao dịch từ Gmail'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.textContaining('Khác → Sao lưu dữ liệu'),
+        100,
+      );
       expect(state.settings.autoListen, isFalse);
       await tester.tap(find.text('Tự bật micro khi mở cửa sổ'));
       await tester.pumpAndSettle();

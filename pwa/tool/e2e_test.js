@@ -1,7 +1,8 @@
 // Kiểm thử đầu-cuối bản PWA trên Chromium (Playwright):
 //   node pwa/tool/e2e_test.js http://127.0.0.1:8765/thu-chi/ <thư mục tạm>
 // Mở app như người dùng: cài đặt được (manifest + service worker), ghi chép, dán SMS,
-// tải lại còn dữ liệu, sao lưu / xuất CSV / khôi phục, mở lại khi mất mạng.
+// tải lại còn dữ liệu, sao lưu / xuất CSV / khôi phục, mở lại khi mất mạng, lấy giao dịch từ
+// Gmail (chạy Code.gs thật trên máy chủ đóng vai script.google.com).
 'use strict';
 
 // Máy dev: gói playwright (kèm Chromium). CI: playwright-core + Chrome có sẵn (PW_CHANNEL=chrome).
@@ -15,6 +16,7 @@ const { chromium } = playwright;
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
+const gas = require('./fake_apps_script.js');
 
 const BASE = process.argv[2] || 'http://127.0.0.1:8765/thu-chi/';
 const WORK = fs.mkdtempSync(path.join(process.argv[3] || require('os').tmpdir(), 'pwa-e2e-'));
@@ -74,11 +76,29 @@ async function download(page, buttonName) {
   return target;
 }
 
+// Giờ Việt Nam: "15-12-2026 10:20:30".
+function vietnamTime(date) {
+  const [d, t] = new Date(date.getTime() + 7 * 3600e3).toISOString().slice(0, 19).split('T');
+  return `${d.split('-').reverse().join('-')} ${t}`;
+}
+
+const GMAIL_KEY = 'ABCD-EFGH-JKLM-NPQR';
+const GMAIL_HOSTS = ['script.google.com', 'script.googleusercontent.com'];
+
 (async () => {
+  const mailbox = [];
+  const script = gas.loadScript(mailbox, { key: GMAIL_KEY });
+  const google = await gas.startServer(script, WORK);
+  const noProxy = [process.env.no_proxy || process.env.NO_PROXY, ...GMAIL_HOSTS].filter(Boolean).join(',');
   const context = await chromium.launchPersistentContext(path.join(WORK, 'profile'), {
     channel: process.env.PW_CHANNEL || undefined,
     viewport: { width: 390, height: 844 },
     locale: 'vi-VN',
+    timezoneId: 'Asia/Ho_Chi_Minh',
+    // Máy chủ giả dùng chứng chỉ tự ký.
+    ignoreHTTPSErrors: true,
+    args: [`--host-resolver-rules=${GMAIL_HOSTS.map((h) => `MAP ${h} 127.0.0.1:${google.port}`).join(', ')}`],
+    env: { ...process.env, no_proxy: noProxy, NO_PROXY: noProxy },
     acceptDownloads: true,
   });
   const page = context.pages()[0] || (await context.newPage());
@@ -163,7 +183,7 @@ async function download(page, buttonName) {
 
   // Sao lưu + xuất CSV (tải tệp về máy).
   await button(page, 'Khác').click();
-  await expectText(page, 'Sổ Thu Chi 1.0.3');
+  await expectText(page, 'Sổ Thu Chi 1.0.4');
   const backupPath = await download(page, 'Sao lưu dữ liệu Tạo tệp .json để lưu Drive, Zalo, email…');
   const backup = JSON.parse(fs.readFileSync(backupPath, 'utf8'));
   assert.strictEqual(backup.app, 'so_thu_chi');
@@ -205,19 +225,66 @@ async function download(page, buttonName) {
 
   // Màn hướng dẫn riêng cho bản web (không phải hướng dẫn Phím tắt iPhone).
   await button(page, 'Khác').click();
-  await button(page, 'Tự động ghi chép Dán SMS/thông báo ngân hàng hoặc nói để ghi').click();
+  await button(page, 'Tự động ghi chép Lấy giao dịch từ Gmail, dán SMS hoặc nói để ghi').click();
   await expectText(page, 'Ghi nhanh trên trình duyệt', 'Tổng quan → "Dán SMS/thông báo"');
   await page.waitForTimeout(500);
   await page.screenshot({ path: path.join(WORK, 'web-guide.png') });
   log('Màn "Ghi nhanh trên trình duyệt" hiển thị đúng');
-  await context.close();
-
   assert.deepStrictEqual(external, [], `gọi ra ngoài: ${external.join(', ')}`);
+
+  // Kết nối Gmail: sao chép mã script, nhập link + mã, giao dịch hiện ở Tổng quan.
+  await context.setOffline(false);
+  const now = new Date();
+  mailbox.push(
+    gas.email('m1', now, gas.EBANKING, gas.ebankingHtml(gas.transferRows({
+      time: vietnamTime(now), amount: '135,000.00', content: 'AB12345 tra tien com' }))),
+    gas.email('m2', now, gas.CARD, gas.STATEMENT_HTML),
+  );
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin });
+  await page.getByRole('button', { name: /^Lấy giao dịch từ Gmail/ }).click();
+  await button(page, 'Sao chép Code.gs').click();
+  await expectText(page, 'Đã sao chép Code.gs');
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  assert.strictEqual(copied, fs.readFileSync(path.join(__dirname, '..', 'apps_script', 'Code.gs'), 'utf8'));
+  await page.screenshot({ path: path.join(WORK, 'gmail-setup.png') });
+  await typeInto(page, 'input[aria-label="Link Web app"]', 'https://script.google.com/macros/s/AKfycbTEST/exec');
+  await typeInto(page, 'input[aria-label="Mã bí mật"]', 'abcd efgh jklm npqr');
+  await button(page, 'Kết nối').click();
+  await expectText(page, 'Đã kết nối', 'Kiểm tra gần nhất');
+  await page.screenshot({ path: path.join(WORK, 'gmail-connected.png') });
+  for (const r of google.requests) {
+    assert.ok(['POST script.google.com', 'GET script.googleusercontent.com'].includes(`${r.method} ${r.host}`), `${r.method} ${r.host}`);
+    assert.ok(!r.url.includes('abcd') && !r.headers.cookie && !r.headers.referer, 'lộ mã hoặc cookie');
+  }
+  log('Kết nối Gmail: gọi được script qua chuyển hướng của Google, mã bí mật không nằm trong link');
+
+  await page.reload();
+  await waitFirstFrame(page);
+  await expectText(page, 'Giao dịch ngân hàng chờ ghi (1)', '-135.000 đ', 'TRAN THI B: AB12345 tra tien com');
+  await page.screenshot({ path: path.join(WORK, 'gmail-pending.png') });
+  await page.getByRole('button', { name: /TRAN THI B: AB12345/ }).click();
+  await expectText(page, 'Đã trích xuất số tiền');
+  await button(page, 'Lưu').click();
+  await page.waitForFunction(() => !document.body.innerText.includes('Đã trích xuất số tiền'));
+
+  // Email mới tới: mở lại app là có; email đã ghi không quay lại.
+  const later = new Date();
+  mailbox.push(gas.email('m3', later, gas.CARD, gas.cardHtml({
+    time: later.toISOString().slice(0, 10) + ' 08:09:10', amount: '-52,000', content: 'Giao dịch chi tiêu tại Grab* A-1' })));
+  await page.reload();
+  await waitFirstFrame(page);
+  await expectText(page, 'Giao dịch ngân hàng chờ ghi (1)', '-52.000 đ', 'Grab* A-1');
+  assert.strictEqual(script.calls.get, 3, 'đọc lại email đã lấy');
+  log('Mở app là có giao dịch mới từ email; email đã ghi không lặp lại, sao kê bị bỏ qua');
+  await context.close();
+  google.close();
+
+  assert.deepStrictEqual(external.filter((u) => !GMAIL_HOSTS.includes(new URL(u).hostname)), [], external.join(', '));
 
   // Lỗi chấp nhận được: tải tệp khi mất mạng (không có), nhận dạng giọng nói không có micro.
   const real = errors.filter((e) => !/speech|microphone|not-allowed|audio-capture/i.test(e));
   assert.deepStrictEqual(real, [], real.join('\n'));
-  log(`Không có lỗi JavaScript, không tải gì từ máy chủ khác. Ảnh chụp: ${WORK}`);
+  log(`Không có lỗi JavaScript, không gọi máy chủ nào ngoài script Gmail. Ảnh chụp: ${WORK}`);
 })().catch((e) => {
   console.error('THẤT BẠI:', e);
   process.exit(1);

@@ -8,6 +8,9 @@ import '../data/models.dart';
 import 'bank_apps.dart';
 import 'bank_parser.dart';
 
+/// Đầu mã của giao dịch lấy từ email ngân hàng trong Gmail (bản PWA).
+const String kGmailIdPrefix = 'gmail-';
+
 /// Một giao dịch bắt được từ thông báo ngân hàng (chờ người dùng xác nhận).
 @immutable
 class CaptureData {
@@ -21,6 +24,7 @@ class CaptureData {
     this.packageName,
     this.balance,
     required this.time,
+    this.card = false,
   });
 
   final String id;
@@ -32,6 +36,11 @@ class CaptureData {
   final String? packageName;
   final int? balance;
   final DateTime time;
+
+  /// Giao dịch thẻ: ưu tiên chọn tài khoản loại "Thẻ tín dụng".
+  final bool card;
+
+  bool get fromGmail => id.startsWith(kGmailIdPrefix);
 
   String get bankName =>
       bankByKey(bankKey)?.name ??
@@ -52,8 +61,22 @@ class CaptureData {
       time: time == null
           ? DateTime.now()
           : DateTime.fromMillisecondsSinceEpoch(time),
+      card: m['card'] == true,
     );
   }
+
+  Map<String, Object?> toMap() => {
+    'id': id,
+    'amount': amount,
+    'income': type == TxnType.income,
+    'bankKey': bankKey,
+    'content': content,
+    'rawText': rawText,
+    'packageName': packageName,
+    'balance': balance,
+    'time': time.millisecondsSinceEpoch,
+    'card': card,
+  };
 
   /// Tạo từ văn bản (SMS dán vào, liên kết Phím tắt iOS...).
   static CaptureData? fromText(String text, {String? id, DateTime? time}) {

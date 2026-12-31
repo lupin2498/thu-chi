@@ -69,7 +69,10 @@ class _QuickAddPanelState extends State<QuickAddPanel> {
     _date = c?.time ?? DateTime.now();
     if (c != null && c.amount > 0) _amountCtrl.text = formatNumber(c.amount);
     final state = context.read<AppState>();
-    _accountId = state.defaultAccountId(bankKey: c?.bankKey);
+    _accountId = state.defaultAccountId(
+      bankKey: c?.bankKey,
+      card: c?.card ?? false,
+    );
     _suggestCategory('');
     _voice.addListener(_onVoiceChanged);
     final auto = widget.autoListen ?? state.settings.autoListen;

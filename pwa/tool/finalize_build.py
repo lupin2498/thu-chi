@@ -5,7 +5,7 @@
   service worker cũ của Flutter.
 - Điền phiên bản và danh sách tệp lưu sẵn (precache) vào sw.js.
 
-Cách dùng: python3 tool/finalize_build.py build/web 1.0.3+4
+Cách dùng: python3 tool/finalize_build.py build/web 1.0.4+5
 """
 import hashlib
 import json

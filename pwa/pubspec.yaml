@@ -2,7 +2,7 @@ name: so_thu_chi_pwa
 description: "Sổ Thu Chi – bản cài trên trình duyệt (PWA)"
 publish_to: 'none'
 
-version: 1.0.3+4
+version: 1.0.4+5
 
 environment:
   sdk: ^3.13.5
@@ -20,6 +20,10 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  # Mã Apps Script để người dùng sao chép trong màn "Lấy giao dịch từ Gmail".
+  assets:
+    - apps_script/Code.gs
+    - apps_script/appsscript.json
   # Nhúng font để chạy offline (mặc định bản web tải Roboto từ Google Fonts).
   fonts:
     - family: Roboto
