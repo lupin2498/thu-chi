@@ -42,7 +42,7 @@ object BankParser {
         "(chuyen|nhan|nhan duoc|thanh toan|tru|cong|giam|tang|rut|nap|chi|mua|hoan)\\s*(?:thanh cong|tien)?\\s*[:=]?\\s*$"
     )
     private val balanceLabel = Regex(
-        "(?:^|[^a-z])(sd|sdc|sdkd|so du|so du kha dung|so du hien tai|so du cuoi|sd kha dung|balance|bal|du no|han muc|kha dung)\\s*(?:moi|tk|cuoi|hien tai|kha dung)?\\s*[:=]?\\s*$"
+        "(?:^|[^a-z])(sd|sdc|sdkd|so du|so du kha dung|so du hien tai|so du cuoi|sd kha dung|balance|bal|du no|han muc|kha dung)\\s*(?:moi|tk|cuoi|hien tai|kha dung|(?:tin dung )?con lai)?\\s*[:=]?\\s*$"
     )
     private val accountLabel = Regex(
         "(?:^|[^a-z])(tk|stk|so tk|tai khoan|account|acc|the|card|ma gd|so gd|ma giao dich|ref|ft|so ct|so the)\\s*[:=]?\\s*$"
@@ -58,6 +58,26 @@ object BankParser {
     private val combining = Regex("[\\u0300-\\u036f]")
     private val oddSpaces = Regex("[\\u00a0\\u2007\\u2009\\u202f\\t\\r]")
     private val grouping = Regex("\\d[.,]\\d{3}")
+    private val spacedDash = Regex("^[\\-−]\\s$")
+
+    // Email giao dịch của MB Bank (xem parseMbMail), so trên văn bản đã bỏ dấu và dồn khoảng trắng.
+    private val mailGap = Regex("[ \\n\\f\\u000b\\u0085\\u2028\\u2029\\ufeff|]+")
+    private const val MB_TRANSFER_INTRO = "mb xin thong bao giao dich cua quy khach da duoc thuc hien"
+    private val mbTransferAmount = Regex(
+        "so tien giao dich ?:? ?\\(?vnd\\)? ?(\\d[\\d,]*)(?:\\.\\d{2}(?!\\d)| (?=[a-z]))"
+    )
+    private val mbTransferContent = Regex(
+        "noi dung chuyen tien ?:? (.*?)(?= (?:cach thuc lenh|ngay nhap lenh|tinh trang giao dich|xin chan thanh cam on)|$)"
+    )
+    private val mbFailed = Regex(
+        "tinh trang ?:? ?(?:giao dich )?(?:khong thanh cong|that bai|(?:bi )?tu choi|(?:da |bi )?huy)"
+    )
+    private val mbCardAmount = Regex(
+        "giao dich gan nhat ?:? ?([+\\-−]?) ?(\\d[\\d,]*)(?:\\.\\d+)? ?([a-z]{3})(?![a-z])"
+    )
+    private val mbCardContent = Regex(" noi dung ?:? (.*?)(?= (?:neu khong thuc hien|tran trong cam on)|$)")
+    private const val MB_CARD_SPEND = "giao dich chi tieu tai "
+    private const val MB_CARD_REPAY = "giao dich hoan han muc"
 
     private val otpWords = listOf("otp", "ma xac thuc", "ma xac nhan", "mat khau", "smart otp", "khong cung cap")
     private val promoWords = listOf(
@@ -84,6 +104,8 @@ object BankParser {
         val original = raw.replace(combining, "").replace(oddSpaces, " ")
         val folded = fold(original)
 
+        parseMbMail(original, title)?.let { return it.result }
+
         if (otpWords.any { folded.contains(it) }) return null
 
         val contentStart = findContentStart(original, folded)
@@ -101,6 +123,16 @@ object BankParser {
             val cur1 = m.groups[2]?.value
             val cur2 = m.groups[4]?.value?.trim()
             val hasGrouping = grouping.containsMatchIn(numText)
+            if (cur1 == null && cur2 == null && !hasGrouping) {
+                // Số tiền không bắt đầu bằng 0: đây là số tài khoản / điện thoại.
+                if (numText.length > 1 && numText.startsWith("0")) continue
+                // "NGUYEN VAN A - 123456789": gạch nối tên với số tài khoản, không phải dấu trừ.
+                val at = m.range.first
+                if (numText.length >= 8 && at > 0 && original[at - 1] == ' ' &&
+                    spacedDash.containsMatchIn(m.groups[1]?.value.orEmpty()) &&
+                    !txnLabel.containsMatchIn(segmentPrefix(folded, at))
+                ) continue
+            }
             val digitsOnly = numText.filter { it.isDigit() }
             if (!hasGrouping && digitsOnly.length > 12) continue
             val hasK = cur2 != null && cur2.lowercase() == "k"
@@ -176,6 +208,81 @@ object BankParser {
         )
     }
 
+    /** Văn bản là email giao dịch của MB Bank; [result] = null: không phải khoản thu chi, hoặc bị cắt trước số tiền. */
+    private class MbMail(val result: Result?)
+
+    /**
+     * Email giao dịch của MB Bank (dán vào app, hoặc thông báo của app Gmail); null nếu không phải.
+     *
+     * Bảng trong email có số tài khoản, hạn mức thẻ... đứng cạnh số tiền nên phải đọc theo nhãn.
+     * Thông báo của Gmail chỉ chứa phần đầu email, có thể bị cắt ở bất kỳ chỗ nào: chưa thấy trọn
+     * số tiền thì coi như không có giao dịch.
+     */
+    private fun parseMbMail(original: String, title: String?): MbMail? {
+        val text = original.replace(mailGap, " ")
+        val folded = fold(text)
+
+        // Chuyển khoản, thanh toán hoá đơn: MB chỉ gửi email khi tiền đi.
+        val transfer = mbTransferAmount.find(folded)
+        val hasIntro = folded.contains(MB_TRANSFER_INTRO)
+        if (hasIntro || (transfer != null && folded.contains("tai khoan trich no"))) {
+            val amount = mailAmount(transfer?.groupValues?.get(1))
+            if (amount == null || mbFailed.containsMatchIn(folded)) return MbMail(null)
+            val content = mbTransferContent.find(folded)?.groups?.get(1)
+            return MbMail(
+                Result(
+                    amount = amount,
+                    isIncome = false,
+                    content = content?.let { cleanContent(text.substring(it.range)) },
+                    balance = null,
+                    bankKey = if (hasIntro) "mbbank" else detectBank(title, folded),
+                    score = 10,
+                )
+            )
+        }
+
+        // Thẻ tín dụng.
+        val isCard =
+            (folded.contains("thong bao thong tin giao dich the") && folded.contains("ngan hang tmcp quan doi")) ||
+                (folded.contains("han muc tin dung con lai") && folded.contains("giao dich gan nhat"))
+        if (!isCard) return null
+        val m = mbCardAmount.find(folded)
+        val amount = mailAmount(m?.groupValues?.get(2))
+        // Ngoại tệ: email không cho biết số tiền đồng.
+        if (m == null || amount == null || m.groupValues[3] != "vnd") return MbMail(null)
+        val c = mbCardContent.find(folded.substring(m.range.last + 1))?.groups?.get(1)
+        var start = if (c == null) text.length else m.range.last + 1 + c.range.first
+        val end = if (c == null) text.length else start + c.value.length
+        val what = folded.substring(start, end)
+        val income = m.groupValues[1] == "+"
+        // Trả nợ thẻ là chuyển tiền giữa hai tài khoản của mình, không phải khoản thu.
+        // Email bị cắt trước chỗ phân biệt với hoàn tiền thì cũng bỏ qua.
+        if (income && (what.contains("hoan han muc") || MB_CARD_REPAY.startsWith(what))) return MbMail(null)
+        if (what.startsWith(MB_CARD_SPEND)) {
+            start += MB_CARD_SPEND.length
+        } else if (MB_CARD_SPEND.startsWith(what)) {
+            start = end
+        }
+        return MbMail(
+            Result(
+                amount = amount,
+                isIncome = income,
+                content = cleanContent(text.substring(start, end)),
+                balance = null,
+                bankKey = "mbbank",
+                score = 10,
+                directionKnown = m.groupValues[1].isNotEmpty(),
+            )
+        )
+    }
+
+    /** "135,000" -> 135000; null nếu không có hoặc bằng 0. */
+    private fun mailAmount(digits: String?): Long? {
+        val t = digits?.replace(",", "").orEmpty()
+        if (t.isEmpty() || t.length > 15) return null
+        return t.toLong().takeIf { it > 0 }
+    }
+
     /** (là khoản thu?, có đọc được chiều thu/chi rõ ràng không). */
     private fun direction(best: Candidate, folded: String): Pair<Boolean, Boolean> {
         if (best.sign < 0) return false to true
@@ -229,7 +336,11 @@ object BankParser {
         val rest = folded.substring(start)
         val endMatch = contentEnd.find(rest)
         val end = if (endMatch == null) original.length else start + endMatch.range.first
-        var content = original.substring(start, end).trim()
+        return cleanContent(original.substring(start, end))
+    }
+
+    private fun cleanContent(raw: String): String? {
+        var content = raw.trim()
         content = content.replace(Regex("\\s+"), " ")
         content = refPrefix.replaceFirst(content, "")
         content = content.replace(Regex("^[\\s:.\\-]+|[\\s.;,\\-]+$"), "")

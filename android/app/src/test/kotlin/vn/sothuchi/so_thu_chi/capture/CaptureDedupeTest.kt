@@ -107,6 +107,34 @@ class CaptureDedupeTest {
         assertEquals(Reason.CONTENT, b.app(mbText(), 2 * min))
     }
 
+    /** Email "Thong bao giao dich thanh cong" của MB Bank như app Gmail hiện trong thông báo. */
+    private fun mbMail(amount: String, content: String, at: String) =
+        "Thong bao giao dich thanh cong\nCảm ơn Quý khách đã sử dụng dịch vụ MB eBanking. MB xin thông báo giao dịch của " +
+            "Quý khách đã được thực hiện như sau: Ngày, giờ giao dịch 22-10-2026 $at Loại giao dịch Chuyển tiền nhanh " +
+            "ngoài MB Số tham chiếu 12345678901230001 Tài khoản trích nợ NGUYEN VAN A - 0123456789 (VND) " +
+            "Người thụ hưởng TRAN THI B - 987654321 Số tiền giao dịch (VND) $amount.00 Nội dung chuyển tiền $content " +
+            "Cách thức lệnh Thanh toán ngay Ngày nhập lệnh 22-10-2026"
+
+    @Test
+    fun realMbMailMatchesBankNotification() {
+        val app = "TK 0xxx6789|GD: -150,000VND 22/10/26 16:30 |SD: 2,345,678VND|ND: AB12345 tra tien com"
+        val mail = mbMail("150,000", "AB12345 tra tien com", "16:30:12")
+        fun Book.mbMail(text: String, at: Long) = post(gmail, "mbebanking", text, at, strict = true)
+
+        val a = Book()
+        assertNull(a.app(app, 0))
+        assertEquals(Reason.CONTENT, a.mbMail(mail, 3 * min))
+        // Email tới trước.
+        val b = Book()
+        assertNull(b.mbMail(mail, 0))
+        assertEquals(Reason.CONTENT, b.app(app, 3 * min))
+        // Khác số tiền, hoặc cùng số tiền nhưng khác nội dung và khác giờ: giao dịch khác.
+        val c = Book()
+        assertNull(c.app(app, 0))
+        assertNull(c.mbMail(mbMail("151,000", "AB12345 tra tien com", "16:30:12"), min))
+        assertNull(c.mbMail(mbMail("150,000", "mua ve xe", "18:05:00"), 95 * min))
+    }
+
     @Test
     fun gmailWithBalanceOnly() {
         val b = Book()

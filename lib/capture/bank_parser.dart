@@ -78,7 +78,7 @@ class BankNotificationParser {
     r'(chuyen|nhan|nhan duoc|thanh toan|tru|cong|giam|tang|rut|nap|chi|mua|hoan)\s*(?:thanh cong|tien)?\s*[:=]?\s*$',
   );
   static final RegExp _balanceLabel = RegExp(
-    r'(?:^|[^a-z])(sd|sdc|sdkd|so du|so du kha dung|so du hien tai|so du cuoi|sd kha dung|balance|bal|du no|han muc|kha dung)\s*(?:moi|tk|cuoi|hien tai|kha dung)?\s*[:=]?\s*$',
+    r'(?:^|[^a-z])(sd|sdc|sdkd|so du|so du kha dung|so du hien tai|so du cuoi|sd kha dung|balance|bal|du no|han muc|kha dung)\s*(?:moi|tk|cuoi|hien tai|kha dung|(?:tin dung )?con lai)?\s*[:=]?\s*$',
   );
   static final RegExp _accountLabel = RegExp(
     r'(?:^|[^a-z])(tk|stk|so tk|tai khoan|account|acc|the|card|ma gd|so gd|ma giao dich|ref|ft|so ct|so the)\s*[:=]?\s*$',
@@ -89,6 +89,31 @@ class BankNotificationParser {
   static final RegExp _contentEnd = RegExp(
     r'(\||\n|\s+(sd|so du|so du kha dung|so gd|ma gd|ma giao dich|sd kha dung)(?![a-z0-9])|\.\s*(sd|so du|ct tu|so gd|ma gd)(?![a-z0-9]))',
   );
+
+  // Email giao dịch của MB Bank (xem [_parseMbMail]), so trên văn bản đã bỏ dấu
+  // và dồn khoảng trắng.
+  static final RegExp _mailGap = RegExp(
+    '[ \n\f\u000b\u0085\u2028\u2029\ufeff|]+',
+  );
+  static const _mbTransferIntro =
+      'mb xin thong bao giao dich cua quy khach da duoc thuc hien';
+  static final RegExp _mbTransferAmount = RegExp(
+    r'so tien giao dich ?:? ?\(?vnd\)? ?(\d[\d,]*)(?:\.\d{2}(?!\d)| (?=[a-z]))',
+  );
+  static final RegExp _mbTransferContent = RegExp(
+    r'noi dung chuyen tien ?:? (.*?)(?= (?:cach thuc lenh|ngay nhap lenh|tinh trang giao dich|xin chan thanh cam on)|$)',
+  );
+  static final RegExp _mbFailed = RegExp(
+    r'tinh trang ?:? ?(?:giao dich )?(?:khong thanh cong|that bai|(?:bi )?tu choi|(?:da |bi )?huy)',
+  );
+  static final RegExp _mbCardAmount = RegExp(
+    r'giao dich gan nhat ?:? ?([+\-−]?) ?(\d[\d,]*)(?:\.\d+)? ?([a-z]{3})(?![a-z])',
+  );
+  static final RegExp _mbCardContent = RegExp(
+    r' noi dung ?:? (.*?)(?= (?:neu khong thuc hien|tran trong cam on)|$)',
+  );
+  static const _mbCardSpend = 'giao dich chi tieu tai ';
+  static const _mbCardRepay = 'giao dich hoan han muc';
 
   static const _otpWords = [
     'otp',
@@ -183,6 +208,9 @@ class BankNotificationParser {
         .replaceAll(RegExp('[\u00a0\u2007\u2009\u202f\t\r]'), ' ');
     final folded = foldVietnamese(original);
 
+    final mail = _parseMbMail(original, title);
+    if (mail.matched) return mail.txn;
+
     if (_otpWords.any(folded.contains)) return null;
 
     final contentStart = _findContentStart(original, folded);
@@ -196,6 +224,19 @@ class BankNotificationParser {
       final cur1 = m.group(2);
       final cur2 = m.group(4)?.trim();
       final hasGrouping = RegExp(r'\d[.,]\d{3}').hasMatch(numText);
+      if (cur1 == null && cur2 == null && !hasGrouping) {
+        // Số tiền không bắt đầu bằng 0: đây là số tài khoản / điện thoại.
+        if (numText.length > 1 && numText.startsWith('0')) continue;
+        // "NGUYEN VAN A - 123456789": gạch nối tên với số tài khoản, không
+        // phải dấu trừ.
+        if (numText.length >= 8 &&
+            m.start > 0 &&
+            original[m.start - 1] == ' ' &&
+            RegExp(r'^[\-−]\s$').hasMatch(m.group(1) ?? '') &&
+            !_txnLabel.hasMatch(_segmentPrefix(folded, m.start))) {
+          continue;
+        }
+      }
       final digitsOnly = numText.replaceAll(RegExp(r'[^0-9]'), '');
       if (!hasGrouping && digitsOnly.length > 12) continue;
       var multiplier = 1;
@@ -283,6 +324,96 @@ class BankNotificationParser {
     );
   }
 
+  /// Email giao dịch của MB Bank (dán vào app, hoặc thông báo của app Gmail).
+  ///
+  /// Bảng trong email có số tài khoản, hạn mức thẻ... đứng cạnh số tiền nên phải
+  /// đọc theo nhãn. Thông báo của Gmail chỉ chứa phần đầu email, có thể bị cắt ở
+  /// bất kỳ chỗ nào: chưa thấy trọn số tiền thì coi như không có giao dịch.
+  static ({bool matched, ParsedBankTxn? txn}) _parseMbMail(
+    String original,
+    String? title,
+  ) {
+    const other = (matched: false, txn: null);
+    const ignored = (matched: true, txn: null);
+    final text = original.replaceAll(_mailGap, ' ');
+    final folded = foldVietnamese(text);
+
+    // Chuyển khoản, thanh toán hoá đơn: MB chỉ gửi email khi tiền đi.
+    final transfer = _mbTransferAmount.firstMatch(folded);
+    final hasIntro = folded.contains(_mbTransferIntro);
+    if (hasIntro ||
+        (transfer != null && folded.contains('tai khoan trich no'))) {
+      final amount = _mailAmount(transfer?.group(1));
+      if (amount == null || _mbFailed.hasMatch(folded)) return ignored;
+      final content = _mbTransferContent.firstMatch(folded);
+      return (
+        matched: true,
+        txn: ParsedBankTxn(
+          amount: amount,
+          type: TxnType.expense,
+          content: content == null
+              ? null
+              : _cleanContent(
+                  text.substring(
+                    content.end - content.group(1)!.length,
+                    content.end,
+                  ),
+                ),
+          bankKey: hasIntro ? 'mbbank' : _detectBank(title, folded),
+          score: 10,
+        ),
+      );
+    }
+
+    // Thẻ tín dụng.
+    final isCard =
+        (folded.contains('thong bao thong tin giao dich the') &&
+            folded.contains('ngan hang tmcp quan doi')) ||
+        (folded.contains('han muc tin dung con lai') &&
+            folded.contains('giao dich gan nhat'));
+    if (!isCard) return other;
+    final m = _mbCardAmount.firstMatch(folded);
+    final amount = _mailAmount(m?.group(2));
+    // Ngoại tệ: email không cho biết số tiền đồng.
+    if (m == null || amount == null || m.group(3) != 'vnd') return ignored;
+    final rest = folded.substring(m.end);
+    final c = _mbCardContent.firstMatch(rest);
+    var start = c == null ? text.length : m.end + c.end - c.group(1)!.length;
+    final end = c == null ? text.length : m.end + c.end;
+    final what = folded.substring(start, end);
+    final income = m.group(1) == '+';
+    // Trả nợ thẻ là chuyển tiền giữa hai tài khoản của mình, không phải khoản
+    // thu. Email bị cắt trước chỗ phân biệt với hoàn tiền thì cũng bỏ qua.
+    if (income &&
+        (what.contains('hoan han muc') || _mbCardRepay.startsWith(what))) {
+      return ignored;
+    }
+    if (what.startsWith(_mbCardSpend)) {
+      start += _mbCardSpend.length;
+    } else if (_mbCardSpend.startsWith(what)) {
+      start = end;
+    }
+    return (
+      matched: true,
+      txn: ParsedBankTxn(
+        amount: amount,
+        type: income ? TxnType.income : TxnType.expense,
+        content: _cleanContent(text.substring(start, end)),
+        bankKey: 'mbbank',
+        score: 10,
+        directionKnown: m.group(1)!.isNotEmpty,
+      ),
+    );
+  }
+
+  /// "135,000" -> 135000; null nếu không có hoặc bằng 0.
+  static int? _mailAmount(String? digits) {
+    final t = digits?.replaceAll(',', '') ?? '';
+    if (t.isEmpty || t.length > 15) return null;
+    final v = int.parse(t);
+    return v > 0 ? v : null;
+  }
+
   /// (loại giao dịch, có đọc được chiều thu/chi rõ ràng không).
   static (TxnType, bool) _direction(_Candidate best, String folded) {
     if (best.sign < 0) return (TxnType.expense, true);
@@ -339,7 +470,11 @@ class BankNotificationParser {
     final rest = folded.substring(start);
     final endMatch = _contentEnd.firstMatch(rest);
     final end = endMatch == null ? original.length : start + endMatch.start;
-    var content = original.substring(start, end).trim();
+    return _cleanContent(original.substring(start, end));
+  }
+
+  static String? _cleanContent(String raw) {
+    var content = raw.trim();
     content = content.replaceAll(RegExp(r'\s+'), ' ');
     // Bỏ mã tham chiếu đầu nội dung: "MBVCB.1234567.", "FT2629512345 ", "IBFT "...
     content = content.replaceFirst(

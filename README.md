@@ -38,6 +38,12 @@ Bản đầy đủ – trong app: **Khác → Tự động ghi chép**, bật:
 Có nút **Giả lập thông báo** để thử toàn bộ luồng mà không cần chuyển khoản thật.
 Mọi xử lý diễn ra trên máy, không gửi dữ liệu ra ngoài.
 
+### Email giao dịch của MB Bank
+
+Email MB (dán vào app, hoặc thông báo của app Gmail ở bản đầy đủ) được đọc theo nhãn trong bảng, vì số tài khoản và hạn mức
+thẻ đứng ngay cạnh số tiền. Thông báo Gmail chỉ chứa phần đầu email: nếu bị cắt trước số tiền thì không ghi nhận gì. Cũng bỏ qua
+lần trả nợ thẻ, giao dịch không thành công và giao dịch ngoại tệ (email không cho biết số tiền đồng).
+
 ### Lọc thông báo trùng
 
 Một giao dịch thường được báo nhiều lần: app ngân hàng báo xong, Gmail / SMS báo lại. Bản đầy đủ chỉ ghi nhận
@@ -74,7 +80,7 @@ không có mạng.
 cd pwa
 dart run sqflite_common_ffi_web:setup        # chỉ khi nâng thư viện sqlite3 (sinh web/sqlite3.wasm, web/sqflite_sw.js)
 flutter build web --release --no-web-resources-cdn
-python3 tool/finalize_build.py build/web 1.0.4+5   # bỏ tệp thừa, điền danh sách tệp lưu sẵn vào sw.js
+python3 tool/finalize_build.py build/web 1.0.5+6   # bỏ tệp thừa, điền danh sách tệp lưu sẵn vào sw.js
 # Kiểm thử đầu-cuối (Playwright): thư mục site/thu-chi trỏ tới build/web
 python3 tool/serve.py site 8765 & node tool/e2e_test.js http://127.0.0.1:8765/thu-chi/
 node --test tool/apps_script_test.js   # Code.gs với Gmail giả lập

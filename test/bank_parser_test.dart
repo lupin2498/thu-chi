@@ -45,6 +45,34 @@ void main() {
     }
   });
 
+  group('Email MB Bank bị cắt ở bất kỳ chỗ nào', () {
+    // Thông báo của Gmail chỉ chứa phần đầu email: đọc đúng, hoặc bỏ qua.
+    for (final f in fixtures.where((f) => f['mail'] == true)) {
+      test(f['name'] as String, () {
+        final text = f['text'] as String;
+        final expect_ = f['expect'] as Map<String, dynamic>?;
+        var read = 0;
+        for (var end = 0; end <= text.length; end++) {
+          for (final strict in [false, true]) {
+            final cut = text.substring(0, end);
+            final r = BankNotificationParser.parse(
+              cut,
+              title: f['title'] as String?,
+              packageName: f['package'] as String?,
+              strict: strict,
+            );
+            if (r == null) continue;
+            read++;
+            expect(expect_, isNotNull, reason: '$r <- "$cut"');
+            expect(r.amount, expect_!['amount'], reason: '$r <- "$cut"');
+            expect(r.type.key, expect_['type'], reason: '$r <- "$cut"');
+          }
+        }
+        expect(read > 0, expect_ != null);
+      });
+    }
+  });
+
   test('Danh sách ngân hàng Dart và Kotlin khớp nhau', () {
     final kt = File(
       'android/app/src/main/kotlin/vn/sothuchi/so_thu_chi/capture/BankApps.kt',

@@ -66,6 +66,32 @@ class BankParserTest {
         assertTrue(failures.joinToString("\n"), failures.isEmpty())
     }
 
+    /** Thông báo của Gmail chỉ chứa phần đầu email MB Bank: cắt ở đâu cũng phải đọc đúng, hoặc bỏ qua. */
+    @Test
+    fun truncatedMbMailIsReadCorrectlyOrIgnored() {
+        val arr = JSONArray(fixtureFile().readText())
+        var mails = 0
+        for (i in 0 until arr.length()) {
+            val f = arr.getJSONObject(i)
+            if (!f.optBoolean("mail")) continue
+            mails++
+            val name = f.getString("name")
+            val text = f.getString("text")
+            val e = f.optJSONObject("expect")
+            var read = 0
+            for (end in 0..text.length) for (strict in listOf(false, true)) {
+                val cut = text.substring(0, end)
+                val r = BankParser.parse(cut, f.optString("title"), f.optString("package"), strict) ?: continue
+                read++
+                assertNotNull("$name: $r <- $cut", e)
+                assertEquals("$name <- $cut", e!!.getLong("amount"), r.amount)
+                assertEquals("$name <- $cut", e.getString("type"), if (r.isIncome) "income" else "expense")
+            }
+            assertEquals(name, e != null, read > 0)
+        }
+        assertTrue("Đọc được quá ít mẫu email: $mails", mails >= 10)
+    }
+
     @Test
     fun edgeCases() {
         assertNull(BankParser.parse(""))

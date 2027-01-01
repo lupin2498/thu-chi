@@ -20,6 +20,10 @@ const gas = require('./fake_apps_script.js');
 
 const BASE = process.argv[2] || 'http://127.0.0.1:8765/thu-chi/';
 const WORK = fs.mkdtempSync(path.join(process.argv[3] || require('os').tmpdir(), 'pwa-e2e-'));
+const MAIL = 'MB xin thông báo giao dịch của Quý khách đã được thực hiện như sau: Ngày, giờ giao dịch 15-12-2026 10:20:30 '
+  + 'Loại giao dịch Chuyển tiền nhanh ngoài MB Số tham chiếu 12345678901230001 Tài khoản trích nợ NGUYEN VAN A - 0123456789 (VND) '
+  + 'Người thụ hưởng TRAN THI B - 987654321 Số tiền giao dịch (VND) 135,000.00 Nội dung chuyển tiền AB12345 tra tien com '
+  + 'Cách thức lệnh Thanh toán ngay Tình trạng Giao dịch thành công';
 const SMS = 'TK 0xxx6789|GD: -150,000VND 22/12/26 16:30 |SD: 2,345,678VND|ND: NGUYEN VAN A chuyen tien';
 
 let step = 0;
@@ -167,6 +171,19 @@ const GMAIL_HOSTS = ['script.google.com', 'script.googleusercontent.com'];
   await expectText(page, '-45.000 đ', 'Ăn trưa');
   log('Thêm giao dịch "Ăn trưa" 45.000 đ bằng màn Ghi chép');
 
+  // Dán email MB Bank: lấy số tiền, không lấy số tài khoản đứng trước nó.
+  await button(page, 'Dán SMS/thông báo').click();
+  await typeInto(page, 'textarea, input[type="text"]', MAIL);
+  await button(page, 'Phân tích').click();
+  await expectText(page, 'Đã trích xuất số tiền', 'ND: AB12345 tra tien com');
+  // Flutter chỉ đưa giá trị vào thẻ input khi ô được chọn.
+  const amount = page.locator('input').first();
+  await amount.click();
+  await page.waitForFunction((e) => e.value === '135.000', await amount.elementHandle());
+  await button(page, 'Bỏ qua').last().click(); // nút đầu là lớp nền mờ
+  await page.waitForFunction(() => !document.body.innerText.includes('Đã trích xuất số tiền'));
+  log('Dán email MB Bank: đọc đúng 135.000 đ');
+
   // Dán SMS ngân hàng -> cửa sổ ghi nhanh có sẵn số tiền.
   await button(page, 'Dán SMS/thông báo').click();
   await typeInto(page, 'textarea, input[type="text"]', SMS);
@@ -183,7 +200,7 @@ const GMAIL_HOSTS = ['script.google.com', 'script.googleusercontent.com'];
 
   // Sao lưu + xuất CSV (tải tệp về máy).
   await button(page, 'Khác').click();
-  await expectText(page, 'Sổ Thu Chi 1.0.4');
+  await expectText(page, 'Sổ Thu Chi 1.0.5');
   const backupPath = await download(page, 'Sao lưu dữ liệu Tạo tệp .json để lưu Drive, Zalo, email…');
   const backup = JSON.parse(fs.readFileSync(backupPath, 'utf8'));
   assert.strictEqual(backup.app, 'so_thu_chi');

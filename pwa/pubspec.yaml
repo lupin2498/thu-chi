@@ -2,7 +2,7 @@ name: so_thu_chi_pwa
 description: "Sổ Thu Chi – bản cài trên trình duyệt (PWA)"
 publish_to: 'none'
 
-version: 1.0.4+5
+version: 1.0.5+6
 
 environment:
   sdk: ^3.13.5

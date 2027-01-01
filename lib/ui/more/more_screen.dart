@@ -137,7 +137,7 @@ class MoreScreen extends StatelessWidget {
           const Card(
             child: ListTile(
               leading: Icon(Icons.info_outline),
-              title: Text('Sổ Thu Chi 1.0.4'),
+              title: Text('Sổ Thu Chi 1.0.5'),
               subtitle: Text(
                 'Dữ liệu lưu trên máy của bạn. Không quảng cáo, không gửi dữ liệu ra ngoài.',
               ),

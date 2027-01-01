@@ -135,6 +135,32 @@ class CaptureFlowTest {
         assertNull(CaptureStore.restoreFiltered(app, null))
     }
 
+    /** Email thật của MB Bank có số tài khoản đứng trước số tiền. */
+    @Test
+    fun mbTransferMailInGmailIsFilteredAsDuplicate() {
+        val mail = "Thong bao giao dich thanh cong\nCảm ơn Quý khách đã sử dụng dịch vụ MB eBanking. MB xin thông báo " +
+            "giao dịch của Quý khách đã được thực hiện như sau: Ngày, giờ giao dịch 22-10-2026 16:30:12 Loại giao dịch " +
+            "Chuyển tiền nhanh ngoài MB Số tham chiếu 12345678901230001 Tài khoản trích nợ NGUYEN VAN A - 0123456789 " +
+            "(VND) Người thụ hưởng TRAN THI B - 987654321 Số tiền giao dịch (VND) 150,000.00 Nội dung chuyển tiền " +
+            "NGUYEN VAN A chuyen tien Cách thức lệnh Thanh toán ngay"
+        val t = System.currentTimeMillis()
+        // Trích đoạn bị cắt trước số tiền: không ghi nhận gì (kể cả khi chọn Gmail làm nguồn tin cậy).
+        val cut = mail.substring(0, mail.indexOf("Số tiền giao dịch"))
+        for (strict in listOf(true, false)) {
+            assertEquals(
+                CaptureProcessor.Outcome.Ignored,
+                CaptureProcessor.process(app, gmail, "mbebanking", cut, strict, present = false, now = t),
+            )
+        }
+        CaptureProcessor.process(app, "com.mbmobile", mbTitle, mbText, strict = false, present = false, now = t)
+        assertEquals(
+            CaptureProcessor.Outcome.Duplicate,
+            CaptureProcessor.process(app, gmail, "mbebanking", mail, strict = true, present = false, now = t + 3 * 60_000),
+        )
+        assertEquals(1, CaptureStore.pending(app).size)
+        assertEquals(150000L, CaptureStore.filteredToMap(CaptureStore.filtered(app)[0])["amount"])
+    }
+
     @Test
     fun gmailRepeatHoursLaterStillFiltered() {
         val t = System.currentTimeMillis()

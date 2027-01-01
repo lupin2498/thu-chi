@@ -236,5 +236,210 @@
     "title": "Nguyễn Văn A",
     "text": "Ê chuyển tao 200k tiền ăn nha",
     "expect": null
+  },
+  {
+    "name": "Email MB chuyển khoản, dán từ Gmail",
+    "package": "",
+    "title": "",
+    "text": "Cảm ơn Quý khách đã sử dụng dịch vụ MB eBanking.\nMB xin thông báo giao dịch của Quý khách đã được thực hiện như sau:\nNgày, giờ giao dịch\n15-12-2026 10:20:30\nLoại giao dịch\nChuyển tiền nhanh ngoài MB\nSố tham chiếu\n12345678901230001\nTài khoản trích nợ\nNGUYEN VAN A - 0123456789 (VND)\nNgười thụ hưởng\nTRAN THI B - 987654321\nSố tiền giao dịch\n(VND) 135,000.00\nNội dung chuyển tiền\nAB12345 tra tien com\nCách thức lệnh\nThanh toán ngay\nNgày nhập lệnh\n15-12-2026\nThời gian\n15-12-2026 10:20:30\nTình trạng\nGiao dịch thành công\nXin chân thành cảm ơn.\nHội sở: Toà nhà MB, Số 18 Lê Văn Lương – Cầu Giấy – Hà Nội – Việt Nam\nĐT: (+84) 24 6277 7222 | Fax: (+84) 24 6266 1080",
+    "mail": true,
+    "expect": {
+      "amount": 135000,
+      "type": "expense",
+      "bank": "mbbank",
+      "content": "AB12345 tra tien com",
+      "directionKnown": true
+    }
+  },
+  {
+    "name": "Email MB chuyển khoản, dán kiểu bảng có |",
+    "package": "",
+    "title": "",
+    "text": "Cảm ơn Quý khách đã sử dụng dịch vụ MB eBanking.\nMB xin thông báo giao dịch của Quý khách đã được thực hiện như sau:\n| Ngày, giờ giao dịch | 15-12-2026 10:20:30 |\n| Loại giao dịch | Chuyển tiền nhanh ngoài MB |\n| Số tham chiếu | 12345678901230001 |\n| Tài khoản trích nợ | NGUYEN VAN A - 0123456789 (VND) |\n| Người thụ hưởng | TRAN THI B - 987654321 |\n| Số tiền giao dịch | (VND) 135,000.00 |\n| Nội dung chuyển tiền | AB12345 tra tien com |\n| Cách thức lệnh | Thanh toán ngay |\n| Ngày nhập lệnh | 15-12-2026 |\n| Thời gian | 15-12-2026 10:20:30 |\n| Tình trạng | Giao dịch thành công |",
+    "mail": true,
+    "expect": {
+      "amount": 135000,
+      "type": "expense",
+      "bank": "mbbank",
+      "content": "AB12345 tra tien com",
+      "directionKnown": true
+    }
+  },
+  {
+    "name": "Email MB chuyển khoản, chỉ dán phần bảng",
+    "package": "",
+    "title": "",
+    "text": "Loại giao dịch\tChuyển tiền nhanh ngoài MB\nSố tham chiếu\t12345678901230001\nTài khoản trích nợ\tNGUYEN VAN A - 0123456789 (VND)\nNgười thụ hưởng\tTRAN THI B - 987654321\nSố tiền giao dịch\t(VND) 135,000.00\nNội dung chuyển tiền\tAB12345 tra tien com\nCách thức lệnh\tThanh toán ngay\nNgày nhập lệnh\t15-12-2026\nThời gian\t15-12-2026 10:20:30\nTình trạng\tGiao dịch thành công",
+    "expect": {
+      "amount": 135000,
+      "type": "expense",
+      "bank": "mbbank",
+      "content": "AB12345 tra tien com",
+      "directionKnown": true
+    }
+  },
+  {
+    "name": "Thông báo Gmail: email MB chuyển khoản đủ nội dung",
+    "package": "com.google.android.gm",
+    "title": "mbebanking",
+    "text": "Thong bao giao dich thanh cong\nCảm ơn Quý khách đã sử dụng dịch vụ MB eBanking. MB xin thông báo giao dịch của Quý khách đã được thực hiện như sau: Ngày, giờ giao dịch 15-12-2026 10:20:30 Loại giao dịch Chuyển tiền nhanh ngoài MB Số tham chiếu 12345678901230001 Tài khoản trích nợ NGUYEN VAN A - 0123456789 (VND) Người thụ hưởng TRAN THI B - 987654321 Số tiền giao dịch (VND) 135,000.00 Nội dung chuyển tiền AB12345 tra tien com Cách thức lệnh Thanh toán ngay Ngày nhập lệnh 15-12-2026 Thời gian 15-12-2026 10:20:30 Tình trạng Giao dịch thành công Xin chân thành cảm ơn. Hội sở: Toà nhà MB, Số 18 Lê Văn Lương – Cầu Giấy – Hà Nội – Việt Nam ĐT: (+84) 24 6277 7222 | Fax: (+84) 24 6266 1080",
+    "strict": true,
+    "mail": true,
+    "expect": {
+      "amount": 135000,
+      "type": "expense",
+      "bank": "mbbank",
+      "content": "AB12345 tra tien com",
+      "directionKnown": true
+    }
+  },
+  {
+    "name": "Thông báo Gmail: email MB bị cắt trước số tài khoản",
+    "package": "com.google.android.gm",
+    "title": "mbebanking",
+    "text": "Thong bao giao dich thanh cong\nCảm ơn Quý khách đã sử dụng dịch vụ MB eBanking. MB xin thông báo giao dịch của Quý khách đã được thực hiện như sau: Ngày, giờ giao dịch 15-12-2026 10:20:30 Loại giao dịch Chuyển tiền nhanh ngoài MB Số tham ",
+    "strict": true,
+    "mail": true,
+    "expect": null
+  },
+  {
+    "name": "Thông báo Gmail: email MB bị cắt sau số tài khoản",
+    "package": "com.google.android.gm",
+    "title": "mbebanking",
+    "text": "Thong bao giao dich thanh cong\nCảm ơn Quý khách đã sử dụng dịch vụ MB eBanking. MB xin thông báo giao dịch của Quý khách đã được thực hiện như sau: Ngày, giờ giao dịch 15-12-2026 10:20:30 Loại giao dịch Chuyển tiền nhanh ngoài MB Số tham chiếu 12345678901230001 Tài khoản trích nợ NGUYEN VAN A - 0123456789 (VND) Người thụ hưởng TRAN THI B - 987654321 Số tiề",
+    "mail": true,
+    "expect": null
+  },
+  {
+    "name": "Thông báo Gmail: email MB bị cắt giữa số tiền",
+    "package": "com.google.android.gm",
+    "title": "mbebanking",
+    "text": "Thong bao giao dich thanh cong\nCảm ơn Quý khách đã sử dụng dịch vụ MB eBanking. MB xin thông báo giao dịch của Quý khách đã được thực hiện như sau: Ngày, giờ giao dịch 15-12-2026 10:20:30 Loại giao dịch Chuyển tiền nhanh ngoài MB Số tham chiếu 12345678901230001 Tài khoản trích nợ NGUYEN VAN A - 0123456789 (VND) Người thụ hưởng TRAN THI B - 987654321 Số tiền giao dịch (VND) 135,0",
+    "mail": true,
+    "expect": null
+  },
+  {
+    "name": "Email MB thanh toán hoá đơn",
+    "package": "",
+    "title": "",
+    "text": "Cảm ơn Quý khách đã sử dụng dịch vụ MB eBanking.\nMB xin thông báo giao dịch của Quý khách đã được thực hiện như sau:\nNgày, giờ giao dịch\n15-12-2026 10:20:30\nLoại giao dịch\nThanh toán hóa đơn\nSố tham chiếu\n12345678901230001\nTài khoản trích nợ\nNGUYEN VAN A - 0123456789 (VND)\nMã khách hàng\n0123456789\nSố tiền giao dịch\n(VND) 10,000.00\nNội dung chuyển tiền\nTHANH TOAN HOA DON\nCách thức lệnh\nThanh toán ngay\nNgày nhập lệnh\n15-12-2026\nThời gian\n15-12-2026 10:20:30\nTình trạng\nGiao dịch thành công\nXin chân thành cảm ơn.\nHội sở: Toà nhà MB, Số 18 Lê Văn Lương – Cầu Giấy – Hà Nội – Việt Nam\nĐT: (+84) 24 6277 7222 | Fax: (+84) 24 6266 1080",
+    "mail": true,
+    "expect": {
+      "amount": 10000,
+      "type": "expense",
+      "bank": "mbbank",
+      "content": "THANH TOAN HOA DON"
+    }
+  },
+  {
+    "name": "Email MB chuyển nội bộ số tiền lớn, nội dung nhắc ngân hàng khác",
+    "package": "",
+    "title": "",
+    "text": "Cảm ơn Quý khách đã sử dụng dịch vụ MB eBanking.\nMB xin thông báo giao dịch của Quý khách đã được thực hiện như sau:\nNgày, giờ giao dịch\n15-12-2026 10:20:30\nLoại giao dịch\nChuyển tiền nội bộ MB\nSố tham chiếu\n12345678901230001\nTài khoản trích nợ\nNGUYEN VAN A - 0123456789 (VND)\nNgười thụ hưởng\nTRAN THI B - 987654321\nSố tiền giao dịch\n(VND) 1,250,000,000.00\nNội dung chuyển tiền\ntra no the vietcombank so du 500,000 VND\nCách thức lệnh\nThanh toán ngay\nNgày nhập lệnh\n15-12-2026\nThời gian\n15-12-2026 10:20:30\nTình trạng\nGiao dịch thành công\nXin chân thành cảm ơn.\nHội sở: Toà nhà MB, Số 18 Lê Văn Lương – Cầu Giấy – Hà Nội – Việt Nam\nĐT: (+84) 24 6277 7222 | Fax: (+84) 24 6266 1080",
+    "mail": true,
+    "expect": {
+      "amount": 1250000000,
+      "type": "expense",
+      "bank": "mbbank",
+      "content": "tra no the vietcombank so du 500,000 VND"
+    }
+  },
+  {
+    "name": "Email MB giao dịch không thành công",
+    "package": "",
+    "title": "",
+    "text": "Cảm ơn Quý khách đã sử dụng dịch vụ MB eBanking.\nMB xin thông báo giao dịch của Quý khách đã được thực hiện như sau:\nNgày, giờ giao dịch\n15-12-2026 10:20:30\nLoại giao dịch\nChuyển tiền nhanh ngoài MB\nSố tham chiếu\n12345678901230001\nTài khoản trích nợ\nNGUYEN VAN A - 0123456789 (VND)\nNgười thụ hưởng\nTRAN THI B - 987654321\nSố tiền giao dịch\n(VND) 135,000.00\nNội dung chuyển tiền\nAB12345 tra tien com\nCách thức lệnh\nThanh toán ngay\nNgày nhập lệnh\n15-12-2026\nThời gian\n15-12-2026 10:20:30\nTình trạng\nGiao dịch không thành công\nXin chân thành cảm ơn.\nHội sở: Toà nhà MB, Số 18 Lê Văn Lương – Cầu Giấy – Hà Nội – Việt Nam\nĐT: (+84) 24 6277 7222 | Fax: (+84) 24 6266 1080",
+    "expect": null
+  },
+  {
+    "name": "Email MB chi tiêu thẻ, dán từ Gmail",
+    "package": "",
+    "title": "",
+    "text": "Kính gửi: Quý khách NGUYEN VAN A,\nNgân hàng TMCP Quân đội (MB) xin thông báo thông tin giao dịch thẻ của Quý khách như sau:\nThông tin thẻ\n123456....7890\nHạn mức tín dụng còn lại\n5,000,000 VND\nGiao dịch gần nhất\n-52,000 VND\nNgày, giờ giao dịch\n2026-12-15 08:09:10\nNội dung\nGiao dịch chi tiêu tại Grab* A-1B2C3\nNếu không thực hiện giao dịch, Quý khách có thể khóa thẻ khẩn cấp bằng cách đăng nhập App MB",
+    "mail": true,
+    "expect": {
+      "amount": 52000,
+      "type": "expense",
+      "bank": "mbbank",
+      "content": "Grab* A-1B2C3",
+      "directionKnown": true
+    }
+  },
+  {
+    "name": "Thông báo Gmail: email thẻ MB đủ nội dung",
+    "package": "com.google.android.gm",
+    "title": "mbcard",
+    "text": "Thông báo thông tin giao dịch thẻ\nKính gửi: Quý khách NGUYEN VAN A, Ngân hàng TMCP Quân đội (MB) xin thông báo thông tin giao dịch thẻ của Quý khách như sau: Thông tin thẻ 123456....7890 Hạn mức tín dụng còn lại 5,000,000 VND Giao dịch gần nhất -52,000 VND Ngày, giờ giao dịch 2026-12-15 08:09:10 Nội dung Giao dịch chi tiêu tại Grab* A-1B2C3 Nếu không thực hiện giao dịch, Quý khách có thể khóa thẻ khẩn cấp bằng cách đăng nhập App MB",
+    "strict": true,
+    "mail": true,
+    "expect": {
+      "amount": 52000,
+      "type": "expense",
+      "bank": "mbbank",
+      "content": "Grab* A-1B2C3",
+      "directionKnown": true
+    }
+  },
+  {
+    "name": "Thông báo Gmail: email thẻ MB bị cắt ngay sau hạn mức",
+    "package": "com.google.android.gm",
+    "title": "mbcard",
+    "text": "Thông báo thông tin giao dịch thẻ\nKính gửi: Quý khách NGUYEN VAN A, Ngân hàng TMCP Quân đội (MB) xin thông báo thông tin giao dịch thẻ của Quý khách như sau: Thông tin thẻ 123456....7890 Hạn mức tín dụng còn lại 5,000,000 VND Giao",
+    "mail": true,
+    "expect": null
+  },
+  {
+    "name": "Email thẻ MB hoàn tiền",
+    "package": "",
+    "title": "",
+    "text": "Thông báo thông tin giao dịch thẻ\nKính gửi: Quý khách NGUYEN VAN A, Ngân hàng TMCP Quân đội (MB) xin thông báo thông tin giao dịch thẻ của Quý khách như sau: Thông tin thẻ 123456....7890 Hạn mức tín dụng còn lại 5,000,000 VND Giao dịch gần nhất +52,000 VND Ngày, giờ giao dịch 2026-12-15 08:09:10 Nội dung Hoàn trả giao dịch tại SHOP X Nếu không thực hiện giao dịch, Quý khách có thể khóa thẻ khẩn cấp bằng cách đăng nhập App MB",
+    "mail": true,
+    "expect": {
+      "amount": 52000,
+      "type": "income",
+      "bank": "mbbank",
+      "content": "Hoàn trả giao dịch tại SHOP X",
+      "directionKnown": true
+    }
+  },
+  {
+    "name": "Email thẻ MB trả nợ thẻ: không phải khoản thu",
+    "package": "",
+    "title": "",
+    "text": "Thông báo thông tin giao dịch thẻ\nKính gửi: Quý khách NGUYEN VAN A, Ngân hàng TMCP Quân đội (MB) xin thông báo thông tin giao dịch thẻ của Quý khách như sau: Thông tin TK thẻ 123456....7890 Hạn mức tín dụng còn lại 5,000,000 VND Giao dịch gần nhất +500,000 VND Ngày, giờ giao dịch 2026-12-15 08:09:10 Nội dung Giao dịch hoàn hạn mức do thanh toán sao kê thẻ tín dụng. Nếu không thực hiện giao dịch, Quý khách có thể khóa thẻ khẩn cấp bằng cách đăng nhập App MB",
+    "mail": true,
+    "expect": null
+  },
+  {
+    "name": "Email thẻ MB ngoại tệ: không lấy nhầm thành tiền đồng",
+    "package": "",
+    "title": "",
+    "text": "Thông báo thông tin giao dịch thẻ\nKính gửi: Quý khách NGUYEN VAN A, Ngân hàng TMCP Quân đội (MB) xin thông báo thông tin giao dịch thẻ của Quý khách như sau: Thông tin thẻ 123456....7890 Hạn mức tín dụng còn lại 5,000,000 VND Giao dịch gần nhất -2.2 USD Ngày, giờ giao dịch 2026-12-15 08:09:10 Nội dung Giao dịch chi tiêu tại SHOP Y Nếu không thực hiện giao dịch, Quý khách có thể khóa thẻ khẩn cấp bằng cách đăng nhập App MB",
+    "mail": true,
+    "expect": null
+  },
+  {
+    "name": "Số tài khoản sau tên người, không phải số tiền",
+    "package": "",
+    "title": "",
+    "text": "Giao dich chuyen tien tu NGUYEN VAN A - 123456789 den TRAN THI B - 0987654321 da duoc ghi nhan",
+    "expect": null
+  },
+  {
+    "name": "Số tài khoản sau tên người, có số tiền",
+    "package": "",
+    "title": "",
+    "text": "Giao dich chuyen tien tu NGUYEN VAN A - 123456789 den TRAN THI B, so tien 250,000 VND thanh cong",
+    "expect": {
+      "amount": 250000,
+      "type": "expense"
+    }
+  },
+  {
+    "name": "Hạn mức còn lại của thẻ không phải số tiền",
+    "package": "",
+    "title": "",
+    "text": "The tin dung cua Quy khach vua co giao dich. Han muc tin dung con lai 5,000,000 VND",
+    "expect": null
   }
 ]

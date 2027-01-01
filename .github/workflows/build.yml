@@ -319,7 +319,7 @@ jobs:
             **iPhone:** `SoThuChi-${{ steps.meta.outputs.version }}-unsigned.ipa` – cài bằng Sideloadly / AltStore / TrollStore (ký bằng Apple ID của bạn).
 
             **Bản cài từ trình duyệt (PWA), Android + iPhone:** mở https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/ → Android (Chrome): menu ⋮ → Cài đặt ứng dụng; iPhone (Safari): Chia sẻ → Thêm vào MH chính.
-            Không đọc được thông báo ngân hàng (ghi bằng Dán SMS hoặc giọng nói); dữ liệu lưu trong trình duyệt, chạy được khi không có mạng.
+            Không đọc được thông báo ngân hàng (lấy giao dịch từ email trong Gmail, dán SMS hoặc nói để ghi); dữ liệu lưu trong trình duyệt, chạy được khi không có mạng.
             `SoThuChi-${{ steps.meta.outputs.version }}-pwa.zip`: cùng bản đó để tự đưa lên máy chủ web HTTPS khác.
 
             Chứng chỉ ký APK (SHA-256): `${{ needs.android.outputs.signing_sha256 }}` – APK cùng chứng chỉ thì cài đè lên nhau được.
